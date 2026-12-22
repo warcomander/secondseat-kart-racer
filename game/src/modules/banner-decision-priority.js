@@ -5,9 +5,14 @@ const MODULE = 'banner-decision-priority';
 function pickBanner(ctx) {
   const p = ctx.player; const d = ctx.derived;
   if (ctx.race.phase === 'countdown') return { head: '12 KARTS ON THE GRID', sub: 'SECOND PLACE IS THE FASTEST SEAT' };
+  if (ctx.race.raceTime < 3 && (d.lap || 1) === 1) return { head: 'GO! 12 KARTS LAUNCH', sub: 'FIND A WAKE — SECOND IS THE FASTEST SEAT' };
   if (p.finished) return { head: `FINISH P${p.position} OF 12`, sub: 'DEBRIEF AND REFIT NEXT' };
   if (p.spinT > 0) return { head: 'SPUN EXACTLY ONCE', sub: 'CONTROL RETURNS — FIND A WAKE' };
   if (d.gateUrgent && p.nearGate) return { head: 'TIDAL GATE CLOSING', sub: `SHORTCUT SAVES ${d.shortcutGain} M · NO WAKE INSIDE` };
+  if (p.boostKind === 'sling' && p.boostT > 0) return {
+    head: 'SLING RELEASED · +38 KM/H',
+    sub: 'PASSING THE LEADER — NOW YOU HAVE NO WAKE',
+  };
   if (p.position === 1) return { head: 'LEADING · NO WAKE TO RIDE', sub: 'ENGINE CAPPED · P2 IS CHARGING A SLING' };
   if ((p.wakeAlignment || 0) > 0.25) return {
     head: `RIDING THE WAKE · SLING ${Math.round(p.sling)}%`,

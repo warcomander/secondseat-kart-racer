@@ -36,7 +36,7 @@ function updateHud(race, derived) {
   els['pos-now'].textContent = `P${p.position} / 12`;
   els['circuit-name'].firstChild.textContent = race.circuit.name.toUpperCase();
   els['cup-line'].textContent =
-    `${CUPS[race.cupIndex].name} · RACE ${race.circuitIndex + 1} OF 4 · ${race.circuit.surface.toUpperCase()} · GRIP ${derived.gripPercent}%`;
+    `SECONDSEAT GP · ${CUPS[race.cupIndex].name} · RACE ${race.circuitIndex + 1}/4 · ${race.circuit.surface.toUpperCase()} · GRIP ${derived.gripPercent}%`;
   if (p.position === 1) {
     els['gap-readout'].firstChild.textContent = 'LEADING · NO WAKE';
     els['gap-sub'].textContent = `P2 IS +${(derived.gapBehind || 0).toFixed(1)}s BACK, CHARGING`;
@@ -71,7 +71,7 @@ function updateHud(race, derived) {
   els['gate-chip'].textContent = derived.gateLabel || '';
   els['gate-chip'].style.color = derived.gateUrgent ? '#c22e1f' : '#083b4c';
   els['wake-fill'].style.width = `${derived.slingPercent || 0}%`;
-  els['wake-pct'].textContent = `${Math.round(derived.slingPercent || 0)}%${derived.slingArmed ? ' · RELEASE READY' : ''}`;
+  els['wake-pct'].textContent = `${Math.round(derived.slingPercent || 0)}%${derived.slingTier ? ` · TIER ${derived.slingTier} +${derived.slingTierKmh} KM/H` : ''}${derived.slingArmed ? ' · RELEASE READY' : ''}`;
   els['drift-chip'].firstChild.textContent = p.drifting
     ? `DRIFT TIER ${derived.driftTier}` : (p.boostT > 0 ? 'BOOST!' : 'DRIFT —');
   els.speed.textContent = String(derived.speedKmh || 0);

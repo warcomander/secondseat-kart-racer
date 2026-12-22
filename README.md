@@ -1,4 +1,4 @@
-# SECONDSEAT — the leader has no wake to ride
+# SECONDSEAT GP — second place is the fastest seat
 
 [![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 [![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/warcomander/secondseat-kart-racer/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
@@ -26,7 +26,7 @@ sling, and fly past at +38 km/h.
 - **3 laps**, lap counter, minimap, standings, gap readouts, and a finish
   you can cross first. Between races: a debrief grade and refit choices
   (sail, tyre, keel) bought with points.
-- 54 named mechanic modules under `game/src/modules/`, one job per file,
+- 57 named mechanic modules under `game/src/modules/`, one job per file,
   all ticking in the frame pipeline.
 
 ## Controls

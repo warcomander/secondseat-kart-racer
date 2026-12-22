@@ -57,6 +57,9 @@ const MODULE_ORDER = [
   'standings-strip-order',
   'wake-ribbon-trail',
   'banner-decision-priority',
+  'wake-steal-chain',
+  'sling-tiers',
+  'tow-beam-pulse',
 ];
 const MODULES = MODULE_ORDER.map((name) => SS.modules[name]);
 function runModules(ctx) {

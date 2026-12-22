@@ -18,7 +18,7 @@ function css(hex) { return '#' + hex.toString(16).padStart(6, '0'); }
 
 function buildKart(racer) {
   const group = new THREE.Group();
-  const body = mat(racer.color, 0.38, 0.15);
+  const body = mat(racer.color, 0.34, 0.15); body.emissive = new THREE.Color(racer.color); body.emissiveIntensity = 0.1;
   const accent = mat(racer.accent, 0.5, 0.05);
   const dark = mat(0x1a2129, 0.8, 0.1);
   const chrome = mat(0xc8d2da, 0.25, 0.85);
@@ -29,8 +29,9 @@ function buildKart(racer) {
   nose.rotation.x = 0.1;
   group.add(nose);
   group.add(box(1.14, 0.1, 0.5, accent, 0, 0.58, 1.28)); // nose stripe
-  group.add(box(0.5, 0.34, 1.5, accent, -0.92, 0.44, -0.15)); // side pods
-  group.add(box(0.5, 0.34, 1.5, accent, 0.92, 0.44, -0.15));
+  group.add(box(0.58, 0.42, 1.7, accent, -0.95, 0.46, -0.15)); // side pods
+  group.add(box(0.58, 0.42, 1.7, accent, 0.95, 0.46, -0.15));
+  group.add(box(0.5, 0.1, 2.2, accent, 0, 0.72, -0.18)); // centre stripe
   group.add(box(1.7, 0.14, 0.4, dark, 0, 0.24, 1.78)); // front bumper
   // Headlights
   for (const sx of [-0.42, 0.42]) {
@@ -100,11 +101,11 @@ function buildKart(racer) {
   // Rear wing on struts with endplates
   group.add(box(0.1, 0.55, 0.1, dark, -0.55, 0.95, -1.42));
   group.add(box(0.1, 0.55, 0.1, dark, 0.55, 0.95, -1.42));
-  const wing = box(1.9, 0.09, 0.55, body, 0, 1.28, -1.5);
+  const wing = box(2.25, 0.11, 0.62, body, 0, 1.34, -1.52);
   wing.rotation.x = 0.18;
   group.add(wing);
-  group.add(box(0.06, 0.42, 0.6, accent, -0.95, 1.24, -1.5));
-  group.add(box(0.06, 0.42, 0.6, accent, 0.95, 1.24, -1.5));
+  group.add(box(0.07, 0.52, 0.68, accent, -1.12, 1.3, -1.52));
+  group.add(box(0.07, 0.52, 0.68, accent, 1.12, 1.3, -1.52));
   // Exhausts
   for (const sx of [-0.34, 0.34]) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.5, 12), chrome);
@@ -137,11 +138,15 @@ function buildKart(racer) {
   // Boost flame cones (hidden until boost)
   const flames = [];
   for (const sx of [-0.34, 0.34]) {
-    const flame = new THREE.Mesh(
-      new THREE.ConeGeometry(0.15, 1.05, 12),
-      new THREE.MeshBasicMaterial({ color: 0x2fb9e8, transparent: true, opacity: 0.92 }));
-    flame.rotation.x = -Math.PI / 2;
-    flame.position.set(sx, 0.42, -2.1);
+    const flame = new THREE.Group();
+    const outer = new THREE.Mesh(new THREE.ConeGeometry(0.3, 2.0, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9 }));
+    outer.rotation.x = -Math.PI / 2; outer.position.z = -0.55;
+    const inner = new THREE.Mesh(new THREE.ConeGeometry(0.17, 1.5, 12),
+      new THREE.MeshBasicMaterial({ color: 0x53e0ff, transparent: true, opacity: 0.98 }));
+    inner.rotation.x = -Math.PI / 2; inner.position.z = -0.35;
+    flame.add(outer); flame.add(inner);
+    flame.position.set(sx, 0.42, -1.85);
     flame.visible = false;
     group.add(flame);
     flames.push(flame);

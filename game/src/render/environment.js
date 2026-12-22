@@ -3,15 +3,16 @@ SS.render.environment = (() => {
 // with a sweeping beam, warehouses, container stacks, cranes, a ferry,
 // sailboat masts, grandstand, hills and circling gulls.
 const { atFraction } = SS.render.trackMesh;
+const { HALF_WIDTH } = SS.sim.trackMath;
 const { waterTexture, warehouseTexture, crowdTexture, signTexture } = SS.render.textures;
 const { mulberry32 } = SS.core.rng;
 const THREE = window.THREE;
 
 const SKIES = [
-  ['#2c3e70', '#c65d7b', '#ffb36b'],
-  ['#274b73', '#e07a5f', '#ffd29d'],
-  ['#3a3566', '#b84a6e', '#ff9e64'],
-  ['#1f3a5f', '#d96c4f', '#ffc46a'],
+  ['#1d2a6e', '#e85a6a', '#ff9e3d'],
+  ['#274b73', '#e8785a', '#ffd29d'],
+  ['#3a3566', '#c94f72', '#ff9e64'],
+  ['#1f3a5f', '#dd6a4c', '#ffc46a'],
 ];
 
 function buildEnvironment(race) {
@@ -40,32 +41,32 @@ function buildEnvironment(race) {
 
   // Sun disc + glow, low over the harbour mouth
   const sunDir = new THREE.Vector3(-0.55, 0.16, -1).normalize();
-  const sun = new THREE.Mesh(new THREE.CircleGeometry(46, 40),
+  const sun = new THREE.Mesh(new THREE.CircleGeometry(62, 40),
     new THREE.MeshBasicMaterial({ color: 0xffdf8a, fog: false }));
   sun.position.copy(sunDir).multiplyScalar(560);
   sun.lookAt(0, 0, 0);
   group.add(sun);
-  const glow = new THREE.Mesh(new THREE.CircleGeometry(95, 40),
-    new THREE.MeshBasicMaterial({ color: 0xffb36b, transparent: true, opacity: 0.35, fog: false, depthWrite: false }));
+  const glow = new THREE.Mesh(new THREE.CircleGeometry(135, 40),
+    new THREE.MeshBasicMaterial({ color: 0xffb36b, transparent: true, opacity: 0.45, fog: false, depthWrite: false }));
   glow.position.copy(sunDir).multiplyScalar(555);
   glow.lookAt(0, 0, 0);
   group.add(glow);
 
   // Clouds: flattened pink clusters
-  const cloudMat = new THREE.MeshBasicMaterial({ color: 0xf2a58e, transparent: true, opacity: 0.82, fog: false });
+  const cloudMats = [0xffb59a, 0xf5a8c0, 0xffd29d, 0xefa8c8].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.78, fog: false }));
   const clouds = [];
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 30; i++) {
     const cloud = new THREE.Group();
     const n = 3 + Math.floor(rng() * 3);
     for (let j = 0; j < n; j++) {
-      const puff = new THREE.Mesh(new THREE.SphereGeometry(9 + rng() * 13, 12, 9), cloudMat);
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(9 + rng() * 13, 12, 9), cloudMats[i % cloudMats.length]);
       puff.position.set(j * 13 - n * 6, rng() * 4, rng() * 8);
       puff.scale.y = 0.38;
       cloud.add(puff);
     }
     const ang = rng() * Math.PI * 2;
-    const dist = 330 + rng() * 180;
-    cloud.position.set(Math.cos(ang) * dist, 105 + rng() * 75, Math.sin(ang) * dist);
+    const dist = 260 + rng() * 220;
+    cloud.position.set(Math.cos(ang) * dist, 68 + rng() * 85, Math.sin(ang) * dist);
     group.add(cloud);
     clouds.push(cloud);
   }
@@ -74,17 +75,17 @@ function buildEnvironment(race) {
   const waterTex = waterTexture();
   waterTex.repeat.set(72, 72);
   const water = new THREE.Mesh(new THREE.CircleGeometry(600, 40),
-    new THREE.MeshStandardMaterial({ map: waterTex, color: 0x63b8cf, roughness: 0.35, metalness: 0.25 }));
+    new THREE.MeshStandardMaterial({ map: waterTex, color: 0x1fa8c4, roughness: 0.32, metalness: 0.25 }));
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.15;
   group.add(water);
 
   // Distant hills ring
-  const hillMat = new THREE.MeshStandardMaterial({ color: 0x33415f, roughness: 1 });
-  for (let i = 0; i < 14; i++) {
-    const ang = (i / 14) * Math.PI * 2 + rng() * 0.2;
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(90 + rng() * 90, 42 + rng() * 46, 7), hillMat);
-    hill.position.set(Math.cos(ang) * 470, 6, Math.sin(ang) * 470);
+  const hillMat = new THREE.MeshStandardMaterial({ color: 0x4a3570, roughness: 1 });
+  for (let i = 0; i < 20; i++) {
+    const ang = (i / 20) * Math.PI * 2 + rng() * 0.2;
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(95 + rng() * 95, 58 + rng() * 62, 7), hillMat);
+    hill.position.set(Math.cos(ang) * 420, 4, Math.sin(ang) * 420);
     group.add(hill);
   }
 
@@ -121,22 +122,22 @@ function buildEnvironment(race) {
   group.add(lighthouse);
 
   // Warehouses, containers and cranes around the loop
-  const warehouseCols = ['#7a4a3a', '#54687e', '#8a6a42', '#5e7a6a', '#74586e'];
+  const warehouseCols = ['#6e3a2c', '#3f5872', '#7a5a30', '#46685a', '#5e4460'];
   const containerCols = [0xe63b2e, 0x2470e0, 0x12b5a5, 0xf28c13, 0xe94fa2, 0x5b8c2a];
-  for (let i = 0; i < 15; i++) {
-    const f = (i + 0.4) / 15;
+  for (let i = 0; i < 28; i++) {
+    const f = (i + 0.4) / 28;
     const side = i % 3 === 0 ? 1 : -1;
-    const dist = side * (34 + rng() * 30);
+    const dist = side * (31 + rng() * 26);
     const at = atFraction(track, f, dist, 0);
     const quay = new THREE.Mesh(new THREE.BoxGeometry(32, 1.6, 25),
       new THREE.MeshStandardMaterial({ color: 0x66563f, roughness: 0.95 }));
     quay.position.copy(at.pos).y = -1.1;
     quay.rotation.y = at.heading;
     group.add(quay);
-    if (i % 3 === 2) {
+    if (i % 3 !== 0) {
       // Container stack
       const stack = new THREE.Group();
-      const levels = 2 + Math.floor(rng() * 3);
+      const levels = 3 + Math.floor(rng() * 3);
       for (let lv = 0; lv < levels; lv++) {
         const boxMesh = new THREE.Mesh(new THREE.BoxGeometry(12, 2.9, 3.2),
           new THREE.MeshStandardMaterial({ color: containerCols[Math.floor(rng() * containerCols.length)], roughness: 0.65 }));
@@ -149,7 +150,7 @@ function buildEnvironment(race) {
       stack.rotation.y = at.heading + (rng() - 0.5) * 0.7;
       group.add(stack);
     } else {
-      const w = 20 + rng() * 14; const h = 9 + rng() * 7; const d = 13 + rng() * 6;
+      const w = 20 + rng() * 15; const h = 12 + rng() * 9; const d = 13 + rng() * 7;
       const wh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d),
         new THREE.MeshStandardMaterial({ map: warehouseTexture(warehouseCols[i % warehouseCols.length]), roughness: 0.85 }));
       wh.position.copy(at.pos).y = h / 2 - 0.4;
@@ -166,8 +167,8 @@ function buildEnvironment(race) {
   }
   // Cranes
   const craneMat = new THREE.MeshStandardMaterial({ color: 0xd96c2e, roughness: 0.6 });
-  for (const f of [0.18, 0.78]) {
-    const at = atFraction(track, f, -42, 0);
+  for (const f of [0.08, 0.34, 0.58, 0.86]) {
+    const at = atFraction(track, f, -34, 0);
     const crane = new THREE.Group();
     for (const sx of [-6, 6]) {
       const leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 26, 1.1), craneMat);
@@ -206,7 +207,7 @@ function buildEnvironment(race) {
   standRoof.rotation.x = -0.12;
   stand.add(standRoof);
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.4),
-    new THREE.MeshBasicMaterial({ map: signTexture(['SECOND PLACE IS THE', 'FASTEST SEAT'], '#16283c', '#ffffff', '#ffd23f'), side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ map: signTexture(['SECONDSEAT GP', 'SECOND IS THE FASTEST SEAT'], '#16283c', '#ffffff', '#ffd23f'), side: THREE.DoubleSide }));
   banner.position.set(0, 8.2, 5.2);
   stand.add(banner);
   stand.position.copy(gsAt.pos);
@@ -232,9 +233,9 @@ function buildEnvironment(race) {
   // Sailboat masts inside the loop
   const mastMat = new THREE.MeshStandardMaterial({ color: 0x8a6a42, roughness: 0.8 });
   const sailMat = new THREE.MeshStandardMaterial({ color: 0xf7f2e4, roughness: 0.85, side: THREE.DoubleSide });
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 18; i++) {
     const f = rng();
-    const at = atFraction(track, f, (i % 2 ? 1 : -1) * (22 + rng() * 16), 0);
+    const at = atFraction(track, f, (i % 2 ? 1 : -1) * (25 + rng() * 16), 0);
     const boat = new THREE.Group();
     const boatHull = new THREE.Mesh(new THREE.ConeGeometry(1.7, 7.5, 6),
       new THREE.MeshStandardMaterial({ color: containerCols[i % containerCols.length], roughness: 0.6 }));
@@ -255,14 +256,64 @@ function buildEnvironment(race) {
     group.add(boat);
   }
 
+
+  // Lantern strings + bunting across the causeway: festival density
+  // overhead so no shot has empty sky over the track.
+  const lanternCols = [0xffd23f, 0xe63b2e, 0x19c2e6, 0xe94fa2, 0x7fe870, 0xff8a3d];
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x22344a, roughness: 0.6 });
+  for (let i = 0; i < 16; i++) {
+    const f = (i + 0.5) / 16;
+    const a = atFraction(track, f, -(HALF_WIDTH + 1.6), 0);
+    const b = atFraction(track, f, HALF_WIDTH + 1.6, 0);
+    for (const end of [a, b]) {
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 8.6, 8), poleMat);
+      pole.position.copy(end.pos).y = 4.3;
+      group.add(pole);
+    }
+    const topA = a.pos.clone(); topA.y = 8.6;
+    const topB = b.pos.clone(); topB.y = 8.6;
+    for (let j = 0; j <= 12; j++) {
+      const t = j / 12;
+      const p = topA.clone().lerp(topB, t);
+      p.y -= Math.sin(t * Math.PI) * 1.5;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8),
+        new THREE.MeshBasicMaterial({ color: lanternCols[(i + j) % lanternCols.length] }));
+      bulb.position.copy(p).y -= 0.42;
+      group.add(bulb);
+      if (j < 12) {
+        const flagShape = new THREE.Shape();
+        flagShape.moveTo(-0.42, 0); flagShape.lineTo(0.42, 0); flagShape.lineTo(0, -0.95); flagShape.lineTo(-0.42, 0);
+        const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape),
+          new THREE.MeshBasicMaterial({ color: lanternCols[(i + j + 3) % lanternCols.length], side: THREE.DoubleSide }));
+        const fp = topA.clone().lerp(topB, (j + 0.5) / 12);
+        fp.y -= Math.sin(((j + 0.5) / 12) * Math.PI) * 1.5;
+        flag.position.copy(fp);
+        flag.rotation.y = a.heading;
+        group.add(flag);
+      }
+    }
+  }
+
+  // Distant harbour town ring: lit silhouettes filling the horizon
+  for (let i = 0; i < 44; i++) {
+    const ang = (i / 44) * Math.PI * 2 + rng() * 0.1;
+    const dist = 370 + rng() * 100;
+    const h = 18 + rng() * 36;
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(18 + rng() * 16, h, 18),
+      new THREE.MeshStandardMaterial({ map: warehouseTexture(['#3a3566', '#54304a', '#274b5e'][i % 3]), roughness: 0.9 }));
+    tower.position.set(Math.cos(ang) * dist, h / 2 - 2, Math.sin(ang) * dist);
+    tower.rotation.y = -ang;
+    group.add(tower);
+  }
+
   // Circling gulls
   const gulls = [];
   const gullMat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 24; i++) {
     const gull = new THREE.Group();
     for (const side of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), gullMat);
-      wing.position.x = side * 0.72;
+      const wing = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.55), gullMat);
+      wing.position.x = side * 1.0;
       wing.rotation.z = side * 0.5;
       gull.add(wing);
     }

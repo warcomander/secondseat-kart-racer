@@ -66,7 +66,7 @@ function buildTrackMesh(race) {
   const dashMat = new THREE.MeshBasicMaterial({ color: 0xffd23f });
   for (let d = 6; d < track.length; d += 14) {
     const s = sampleAt(track, d);
-    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.34, 3.4), dashMat);
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 4.2), dashMat);
     dash.rotation.x = -Math.PI / 2;
     dash.rotation.z = -Math.atan2(s.tx, s.tz);
     dash.position.set(s.x, 0.035, s.z);
@@ -91,7 +91,7 @@ function buildTrackMesh(race) {
     group.add(post);
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_WIDTH * 2 + 3.4, 1.5, 0.7),
-    new THREE.MeshStandardMaterial({ map: signTexture(['SECONDSEAT', 'PELLHARBOUR CAUSEWAY'], '#16283c', '#ffffff', '#ffd23f'), roughness: 0.6 }));
+    new THREE.MeshStandardMaterial({ map: signTexture(['SECONDSEAT GP', 'PELLHARBOUR CAUSEWAY'], '#16283c', '#ffffff', '#ffd23f'), roughness: 0.6 }));
   beam.position.copy(start.pos).y = 8.2;
   beam.rotation.y = start.heading;
   group.add(beam);
@@ -111,8 +111,8 @@ function buildTrackMesh(race) {
   const itemBoxMeshes = race.itemBoxes.map((box) => {
     const s = sampleAt(track, box.prog);
     const nx = -s.tz; const nz = s.tx;
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.02, 1.02, 1.02),
-      new THREE.MeshStandardMaterial({ map: boxTex, emissive: 0xffaa00, emissiveIntensity: 0.55, roughness: 0.4 }));
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1.34, 1.34, 1.34),
+      new THREE.MeshStandardMaterial({ map: boxTex, emissive: 0xffaa00, emissiveIntensity: 0.95, roughness: 0.4 }));
     mesh.position.set(s.x + nx * box.lat * HALF_WIDTH, 1.05, s.z + nz * box.lat * HALF_WIDTH);
     mesh.castShadow = true;
     group.add(mesh);
@@ -137,7 +137,7 @@ function buildTrackMesh(race) {
   group.add(gateBeam);
   const forkTex = wakeTexture();
   const fork = ribbon(track, 0.52, 1.04, 0.045,
-    new THREE.MeshBasicMaterial({ map: forkTex, transparent: true, opacity: 0.5, depthWrite: false }),
+    new THREE.MeshBasicMaterial({ map: forkTex, transparent: true, opacity: 0.85, depthWrite: false }),
     5, GATE_FRACTION[0] - 0.015, GATE_FRACTION[1] + 0.01);
   group.add(fork);
   const gatePlate = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -152,8 +152,8 @@ function buildTrackMesh(race) {
   const buoyMatA = new THREE.MeshStandardMaterial({ color: 0xe63b2e, roughness: 0.55 });
   const buoyMatB = new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.55 });
   const buoys = [];
-  for (let i = 0; i < 26; i++) {
-    const f = i / 26;
+  for (let i = 0; i < 40; i++) {
+    const f = i / 40;
     const side = i % 2 ? 1 : -1;
     const p = atFraction(track, f, side * (HALF_WIDTH + 1.1), 0);
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 3.6, 8), lampMat);
@@ -166,7 +166,7 @@ function buildTrackMesh(race) {
     lampBulbs.push(bulb);
     const bp = atFraction(track, f + 0.012, side * (HALF_WIDTH + 7.5), 0);
     const buoy = new THREE.Group();
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.85, 1.7, 12), i % 2 ? buoyMatA : buoyMatB);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.2, 12), i % 2 ? buoyMatA : buoyMatB);
     cone.position.y = 0.5;
     buoy.add(cone);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.4, 12), i % 2 ? buoyMatB : buoyMatA);

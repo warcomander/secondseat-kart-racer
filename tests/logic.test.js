@@ -45,7 +45,7 @@ check('40+ mechanic modules', MODULE_COUNT >= 40, `${MODULE_COUNT} modules`);
   runModules(ctx);
   const missing = MODULES.map((m) => m.MODULE).filter((name) => !ctx.fired.has(name));
   check('all modules fire', missing.length === 0, missing.join(',') || `${ctx.fired.size} fired`);
-  check('enumeration strip proves title', /16 CAUSEWAYS/.test(ctx.derived.enumeration), ctx.derived.enumeration);
+  check('enumeration strip proves title', /16 CIRCUITS/.test(ctx.derived.enumeration), ctx.derived.enumeration);
   check('banner is a decision', !!ctx.derived.banner.head, ctx.derived.banner.head);
 }
 

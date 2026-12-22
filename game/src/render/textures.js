@@ -17,9 +17,9 @@ function tex(c, repeat) {
 
 function cobbleTexture() {
   const [c, g] = canvas(256, 256);
-  g.fillStyle = '#232b36'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#2b3542'; g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    const shade = 34 + ((x * 7 + y * 13) % 20);
+    const shade = 48 + ((x * 7 + y * 13) % 26);
     g.fillStyle = `rgb(${shade},${shade + 8},${shade + 18})`;
     const ox = (y % 2) * 16;
     g.beginPath();
@@ -33,8 +33,8 @@ function cobbleTexture() {
 
 function waterTexture() {
   const [c, g] = canvas(256, 256);
-  g.fillStyle = '#0a5a78'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 90; i++) {
+  g.fillStyle = '#0b7d9e'; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 105; i++) {
     const x = (i * 53) % 256; const y = (i * 97) % 256;
     const len = 14 + (i % 5) * 7;
     g.fillStyle = i % 3 ? 'rgba(140,230,240,0.35)' : 'rgba(255,190,130,0.4)';
@@ -61,13 +61,14 @@ function kerbTexture() {
 
 function wakeTexture() {
   const [c, g] = canvas(128, 128);
-  g.fillStyle = 'rgba(16,150,200,0.55)'; g.fillRect(0, 0, 128, 128);
-  g.strokeStyle = 'rgba(190,250,255,1)';
-  g.lineWidth = 13; g.lineCap = 'round';
-  for (const y of [26, 64, 102]) {
-    g.beginPath();
-    g.moveTo(18, y + 16); g.lineTo(64, y - 12); g.lineTo(110, y + 16);
-    g.stroke();
+  g.fillStyle = 'rgba(8,160,210,0.82)'; g.fillRect(0, 0, 128, 128);
+  g.fillStyle = 'rgba(255,210,63,0.9)'; g.fillRect(56, 0, 16, 128);
+  g.lineCap = 'round';
+  for (const y of [22, 64, 106]) {
+    g.strokeStyle = 'rgba(190,250,255,0.95)'; g.lineWidth = 13;
+    g.beginPath(); g.moveTo(10, y + 18); g.lineTo(64, y - 14); g.lineTo(118, y + 18); g.stroke();
+    g.strokeStyle = 'rgba(255,210,63,1)'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(10, y + 18); g.lineTo(64, y - 14); g.lineTo(118, y + 18); g.stroke();
   }
   return tex(c, true);
 }
