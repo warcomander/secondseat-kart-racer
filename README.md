@@ -1,8 +1,8 @@
 # SECONDSEAT — the leader has no wake to ride
 
-![make.fun competition](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)
-![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/warcomander/secondseat-kart-racer/rank.svg)
-![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/warcomander/secondseat-kart-racer/reward.svg)
+[![make.fun · best-kart-racer-game-20261222-1600](https://make.fun/badge/best-kart-racer-game-20261222-1600.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
+[![rank](https://make.fun/badge/best-kart-racer-game-20261222-1600/warcomander/secondseat-kart-racer/rank.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
+[![reward](https://make.fun/badge/best-kart-racer-game-20261222-1600/warcomander/secondseat-kart-racer/reward.svg)](https://make.fun/bounty/best-kart-racer-game-20261222-1600?utm_source=github&utm_medium=readme&utm_campaign=best-kart-racer-game-20261222-1600)
 
 A 3D kart racer on the Pellharbour tidal causeways, built for the make.fun
 "best kart racer game" bounty. The inversion: **the leader has no wake to
