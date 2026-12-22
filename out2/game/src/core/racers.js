@@ -1,0 +1,20 @@
+SS.core.racers = (() => {
+// The 12-kart grid: distinct colours, numbers and driving temperaments.
+const RACERS = [
+  { name: 'YOU', driver: 'Pell', color: 0xd9261c, accent: 0xf5b301, number: 7, skill: 1.0, brave: 0.7 },
+  { name: 'MARLOWE', driver: 'Marlowe', color: 0x2470e0, accent: 0xffffff, number: 3, skill: 1.012, brave: 0.8 },
+  { name: 'VESS', driver: 'Vess', color: 0x12b5a5, accent: 0x083b4c, number: 11, skill: 1.004, brave: 0.6 },
+  { name: 'ORIN', driver: 'Orin', color: 0xf28c13, accent: 0x3a1c00, number: 5, skill: 0.998, brave: 0.9 },
+  { name: 'TILDA', driver: 'Tilda', color: 0xe94fa2, accent: 0xffffff, number: 9, skill: 0.994, brave: 0.5 },
+  { name: 'BRAM', driver: 'Bram', color: 0x5b8c2a, accent: 0xf4ffd6, number: 14, skill: 0.99, brave: 0.75 },
+  { name: 'SORREL', driver: 'Sorrel', color: 0x7a4fd0, accent: 0xffe9ff, number: 21, skill: 0.986, brave: 0.65 },
+  { name: 'KESTREL', driver: 'Kestrel', color: 0xf2c200, accent: 0x222222, number: 2, skill: 0.982, brave: 0.85 },
+  { name: 'MIRA', driver: 'Mira', color: 0x00a6d6, accent: 0xffffff, number: 17, skill: 0.978, brave: 0.55 },
+  { name: 'DOCK', driver: 'Dock', color: 0x8a5a33, accent: 0xffe2b0, number: 26, skill: 0.974, brave: 0.95 },
+  { name: 'LUMEN', driver: 'Lumen', color: 0xf5f0e6, accent: 0xe63b2e, number: 31, skill: 0.97, brave: 0.45 },
+  { name: 'PIKE', driver: 'Pike', color: 0x2e4a3a, accent: 0x9fe870, number: 40, skill: 0.966, brave: 0.8 },
+];
+const GRID_SIZE = 12;
+function racerByIndex(i) { return RACERS[i % RACERS.length]; }
+return { RACERS, GRID_SIZE, racerByIndex };
+})();

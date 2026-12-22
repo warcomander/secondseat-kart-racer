@@ -20,8 +20,8 @@ const SHOT = params.get('shot');
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(params.get('shot') ? 1 : Math.min(2, window.devicePixelRatio || 1));
-renderer.shadowMap.enabled = true;
+renderer.setPixelRatio(params.get('shot') ? 1 : params.get('speed') ? 0.75 : Math.min(2, window.devicePixelRatio || 1));
+renderer.shadowMap.enabled = !params.get('speed');
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -463,14 +463,15 @@ let lastNow = performance.now();
 let shotFrames = 0;
 function frame(now) {
   if (!(SHOT && shotFrames >= 2)) requestAnimationFrame(frame);
-  const dt = Math.min(0.05, Math.max(0.0001, (now - lastNow) / 1000));
+  const dtCap = params.get('speed') ? 0.25 : 0.05;
+  const dt = Math.min(dtCap, Math.max(0.0001, (now - lastNow) / 1000));
   lastNow = now;
   const time = race.time;
 
   if (!SHOT) {
     if (appPhase === 'race') {
       const input = playerInput();
-      const speedFactor = Math.max(1, Math.min(6, Number(params.get('speed')) || 1));
+      const speedFactor = Math.max(1, Math.min(14, Number(params.get('speed')) || 1));
       let remaining = dt * speedFactor;
       let first = true;
       while (remaining > 0) {

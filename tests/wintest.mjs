@@ -12,11 +12,11 @@ const candidates = globSync(join(process.env.HOME,
   '.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell')).sort();
 const chrome = candidates[candidates.length - 1] || 'chromium';
 const PORT = 9333;
-const url = 'file://' + join(repo, 'game', 'index.html') + '?speed=5';
+const url = 'file://' + join(repo, 'game', 'index.html') + '?speed=12';
 
 const proc = spawn(chrome, [
   '--headless', '--no-sandbox', '--enable-unsafe-swiftshader',
-  '--window-size=960,540', `--remote-debugging-port=${PORT}`,
+  '--window-size=800,450', `--remote-debugging-port=${PORT}`,
   '--remote-debugging-address=127.0.0.1', 'about:blank',
 ], { stdio: 'ignore' });
 
@@ -81,15 +81,17 @@ try {
   await key('keyUp', 'Enter', 'Enter', 13);
   await sleep(1500);
   await key('keyDown', 'w', 'KeyW', 87);
-  const deadline = Date.now() + 300000;
+  const deadline = Date.now() + 420000;
   let lastLap = 0;
+  let polls = 0;
   while (Date.now() < deadline) {
     await sleep(4000);
     state = await evaluate('window.__gameState && window.__gameState()');
     if (!state) continue;
-    if (state.lap !== lastLap) {
+    polls++;
+    if (state.lap !== lastLap || polls % 6 === 0) {
       lastLap = state.lap;
-      console.log(`lap ${state.lap} P${state.position} ${state.speedKmh} km/h sling ${state.sling}% item ${state.item}`);
+      console.log(`${state.phase} lap ${state.lap} P${state.position} ${state.speedKmh} km/h sling ${state.sling}% item ${state.item}`);
     }
     // Use items when held, like a player would.
     if (state.item) {
