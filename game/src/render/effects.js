@@ -45,7 +45,7 @@ function buildEffects(race) {
     return sprite;
   });
   const noWake = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: plateTexture('NO WAKE', '#e63b2e', '#ffffff'), transparent: true, depthWrite: false }));
+    map: plateTexture('CAPPED 117', '#e63b2e', '#ffffff'), transparent: true, depthWrite: false }));
   noWake.scale.set(4.2, 1.05, 1);
   group.add(noWake);
 
@@ -142,7 +142,7 @@ function buildEffects(race) {
     orb.frustumCulled = false; group.add(orb); orbs.push(orb);
   }
   const towLabel = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: plateTexture('WAKE TOW', '#083b4c', '#7fe8ff'), transparent: true, depthWrite: false }));
+    map: plateTexture('STOLEN +38', '#083b4c', '#7fe8ff'), transparent: true, depthWrite: false }));
   towLabel.scale.set(3.3, 0.83, 1); group.add(towLabel);
   // Wake spray: bright motes shed by the kart ahead into the tow lane
   const MOTES = 320;

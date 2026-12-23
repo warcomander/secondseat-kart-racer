@@ -207,7 +207,7 @@ function buildEnvironment(race) {
   standRoof.rotation.x = -0.12;
   stand.add(standRoof);
   const banner = new THREE.Mesh(new THREE.PlaneGeometry(26, 3.4),
-    new THREE.MeshBasicMaterial({ map: signTexture(['SECONDSEAT GP', 'SECOND IS THE FASTEST SEAT'], '#16283c', '#ffffff', '#ffd23f'), side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ map: signTexture(['WAKESTEAL GP', 'STEAL THE LEADER WAKE'], '#16283c', '#ffffff', '#ffd23f'), side: THREE.DoubleSide }));
   banner.position.set(0, 8.2, 5.2);
   stand.add(banner);
   stand.position.copy(gsAt.pos);

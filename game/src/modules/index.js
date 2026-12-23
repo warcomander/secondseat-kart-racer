@@ -56,10 +56,16 @@ const MODULE_ORDER = [
   'camera-chase-lean',
   'standings-strip-order',
   'wake-ribbon-trail',
+  'wakesteal-chain-multiplier',
+  'leader-cap-ring',
   'banner-decision-priority',
   'wake-steal-chain',
   'sling-tiers',
   'tow-beam-pulse',
+  'item-roulette-12',
+  'cup-points-6-cups',
+  'grid-16-stagger',
+  'mirror-circuit-flag',
 ];
 const MODULES = MODULE_ORDER.map((name) => SS.modules[name]);
 function runModules(ctx) {

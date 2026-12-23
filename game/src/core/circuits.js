@@ -1,5 +1,5 @@
 SS.core.circuits = (() => {
-// The 16 harbour causeways: 4 cups x 4 circuits. Every circuit is a real
+// The 24 harbour causeways: 6 cups x 4 circuits. Every circuit is a real
 // layout variant (control-point seed, scale, mirror, surface grip) the race
 // simulator and the track mesh both read, so the title numbers are systems.
 const CUPS = [
@@ -27,11 +27,23 @@ const CUPS = [
     { name: 'Hold Two Seconds', seed: 101, scale: 1.13, mirror: 1, surface: 'sand dust', grip: 0.9, sky: 1 },
     { name: 'Pass Now Pier', seed: 103, scale: 0.96, mirror: -1, surface: 'wet cobble', grip: 0.84, sky: 2 },
   ]},
+  { name: 'WAKESTEAL CUP', circuits: [
+    { name: 'Chain Reaction Causeway', seed: 107, scale: 1.1, mirror: -1, surface: 'dry tarmac', grip: 1.0, sky: 3 },
+    { name: 'Capped Leader Loop', seed: 109, scale: 0.93, mirror: 1, surface: 'wet cobble', grip: 0.85, sky: 0 },
+    { name: 'Tow Magnet Mile', seed: 113, scale: 1.04, mirror: -1, surface: 'sand dust', grip: 0.89, sky: 1 },
+    { name: 'Twin Rocket Straight', seed: 127, scale: 1.14, mirror: 1, surface: 'dry tarmac', grip: 0.99, sky: 2 },
+  ]},
+  { name: 'LANTERNFALL CUP', circuits: [
+    { name: 'Dusk Flip Driftway', seed: 131, scale: 0.98, mirror: -1, surface: 'wet cobble', grip: 0.83, sky: 3 },
+    { name: 'Crab Claw Corner', seed: 137, scale: 1.07, mirror: 1, surface: 'sand dust', grip: 0.9, sky: 0 },
+    { name: 'Whirlpool Wharf', seed: 139, scale: 1.0, mirror: -1, surface: 'wet cobble', grip: 0.86, sky: 1 },
+    { name: 'Tailwind Terminus', seed: 149, scale: 1.12, mirror: 1, surface: 'dry tarmac', grip: 1.0, sky: 2 },
+  ]},
 ];
-const CIRCUIT_COUNT = 16;
+const CIRCUIT_COUNT = 24;
 const LAPS_PER_RACE = 3;
 function circuitAt(cupIndex, circuitIndex) {
-  return CUPS[cupIndex % 4].circuits[circuitIndex % 4];
+  return CUPS[cupIndex % 6].circuits[circuitIndex % 4];
 }
 function flatCircuitList() {
   const out = [];

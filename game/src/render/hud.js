@@ -15,7 +15,7 @@ function initHud() {
   for (const id of ['lap-now', 'pos-now', 'circuit-name', 'cup-line', 'gap-readout', 'gap-sub',
     'banner-head', 'banner-sub', 'item-icon', 'item-name', 'item-warn', 'standings',
     'minimap-name', 'gate-chip', 'wake-fill', 'wake-pct', 'drift-chip', 'speed', 'strip',
-    'tyre-fill', 'race-clock', 'gear-line',
+    'tyre-fill', 'race-clock', 'gear-line', 'chain-chip', 'roulette',
     'flash', 'blind-vignette', 'countdown-big', 'menu-overlay', 'debrief-overlay']) {
     els[id] = $(id);
   }
@@ -33,16 +33,16 @@ function cssColor(hex) { return '#' + hex.toString(16).padStart(6, '0'); }
 function updateHud(race, derived) {
   const p = race.player;
   els['lap-now'].textContent = String(derived.lap || 1);
-  els['pos-now'].textContent = `P${p.position} / 12`;
+  els['pos-now'].textContent = `P${p.position} / 16`;
   els['circuit-name'].firstChild.textContent = race.circuit.name.toUpperCase();
   els['cup-line'].textContent =
-    `SECONDSEAT GP · ${CUPS[race.cupIndex].name} · RACE ${race.circuitIndex + 1}/4 · ${race.circuit.surface.toUpperCase()} · GRIP ${derived.gripPercent}%`;
+    `WAKESTEAL GP · ${CUPS[race.cupIndex].name} · RACE ${race.circuitIndex + 1}/4 · ${race.circuit.surface.toUpperCase()} · GRIP ${derived.gripPercent}%`;
   if (p.position === 1) {
     els['gap-readout'].firstChild.textContent = 'LEADING · NO WAKE';
     els['gap-sub'].textContent = `P2 IS +${(derived.gapBehind || 0).toFixed(1)}s BACK, CHARGING`;
   } else {
     els['gap-readout'].firstChild.textContent = `AHEAD +${(derived.gapAhead || 0).toFixed(1)}s`;
-    els['gap-sub'].textContent = derived.finalLap ? 'FINAL LAP — SPEND THE SLING' : 'SECOND IS THE FASTEST SEAT';
+    els['gap-sub'].textContent = derived.finalLap ? 'FINAL LAP — SPEND THE SLING' : 'STEAL THE WAKE · LEADER CAPPED 117';
   }
   if (derived.banner) {
     els['banner-head'].textContent = derived.banner.head;
@@ -83,6 +83,10 @@ function updateHud(race, derived) {
   els['race-clock'].textContent = `TIME ${fmt(race.raceTime)} · BEST ${fmt(p.bestLap)}`;
   els['gear-line'].textContent = `GEAR ${Math.max(1, Math.min(6, 1 + Math.floor(p.speed / 8)))}${p.boostT > 0 ? ' · BOOST' : ''}`;
   els.strip.textContent = derived.enumeration || els.strip.textContent;
+  if (els['chain-chip']) els['chain-chip'].textContent =
+    `WAKESTEAL CHAIN x${derived.chainMult || 1} · LEADER CAPPED ${derived.leaderCapKmh || 117} KM/H`;
+  if (els.roulette && derived.roulette) els.roulette.innerHTML = derived.roulette.map((r) =>
+    `<span class="roulette-cell${r.id === p.item ? ' held' : ''}" style="background:${r.color}">${r.icon}</span>`).join('');
   els['blind-vignette'].style.display = p.blindT > 0 ? 'block' : 'none';
   if (flashUntil && performance.now() > flashUntil) {
     els.flash.style.display = 'none';
@@ -155,7 +159,7 @@ function renderBoard(container, race, derived, nextIndex) {
       `<div class="meta">${c.surface} · grip ${Math.round(c.grip * 100)}%${stamp}</div></div>`;
   }).join('');
   container.style.display = 'grid';
-  container.style.gridTemplateColumns = 'repeat(4, 208px)';
+  container.style.gridTemplateColumns = 'repeat(6, 150px)';
   container.style.gap = '8px';
   container.style.marginTop = '14px';
 }

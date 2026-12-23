@@ -1,5 +1,5 @@
 SS.core.racers = (() => {
-// The 12-kart grid: distinct colours, numbers and driving temperaments.
+// The 16-kart grid: distinct colours, numbers and driving temperaments.
 const RACERS = [
   { name: 'YOU', driver: 'Pell', color: 0xd9261c, accent: 0xf5b301, number: 7, skill: 1.0, brave: 0.7 },
   { name: 'MARLOWE', driver: 'Marlowe', color: 0x2470e0, accent: 0xffffff, number: 3, skill: 1.012, brave: 0.8 },
@@ -13,8 +13,12 @@ const RACERS = [
   { name: 'DOCK', driver: 'Dock', color: 0x8a5a33, accent: 0xffe2b0, number: 26, skill: 0.974, brave: 0.95 },
   { name: 'LUMEN', driver: 'Lumen', color: 0xf5f0e6, accent: 0xe63b2e, number: 31, skill: 0.97, brave: 0.45 },
   { name: 'PIKE', driver: 'Pike', color: 0x2e4a3a, accent: 0x9fe870, number: 40, skill: 0.966, brave: 0.8 },
+  { name: 'SOLA', driver: 'Sola', color: 0xff5d8f, accent: 0x2b0a1a, number: 18, skill: 0.962, brave: 0.72 },
+  { name: 'FERRO', driver: 'Ferro', color: 0x3d5a80, accent: 0xee6c4d, number: 44, skill: 0.958, brave: 0.88 },
+  { name: 'WREN', driver: 'Wren', color: 0x98c1d9, accent: 0x293241, number: 23, skill: 0.954, brave: 0.5 },
+  { name: 'OTTO', driver: 'Otto', color: 0x606c38, accent: 0xfefae0, number: 51, skill: 0.95, brave: 0.66 },
 ];
-const GRID_SIZE = 12;
+const GRID_SIZE = 16;
 function racerByIndex(i) { return RACERS[i % RACERS.length]; }
 return { RACERS, GRID_SIZE, racerByIndex };
 })();

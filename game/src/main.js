@@ -1,5 +1,5 @@
 (() => {
-// SECONDSEAT — boot, state machine, input, chase camera and the frame
+// WAKESTEAL GP — boot, state machine, input, chase camera and the frame
 // loop. The leader has no wake to ride, so second place is the fastest seat.
 const { createRace, stepRace } = SS.sim.race;
 const { worldPos } = SS.sim.trackMath;
@@ -107,7 +107,7 @@ function finishToDebrief() {
   carried.cupPoints = race.cupPoints;
   carried.cupPoints[p.name] = (carried.cupPoints[p.name] || 0) + (derived.cupPointsNow || 0);
   document.getElementById('debrief-title').textContent =
-    `P${p.position} OF 12 · ${race.circuit.name.toUpperCase()}`;
+    `P${p.position} OF 16 · ${race.circuit.name.toUpperCase()}`;
   document.getElementById('debrief-grade').textContent =
     `GRADE ${grade} · +${derived.pointsEarned || 0} REFIT POINTS · BANK ${carried.points}`;
   const order = derived.order || race.karts;
@@ -152,7 +152,7 @@ function nextRace() {
   let { cup, circuit } = progress;
   circuit++;
   if (circuit > 3) { circuit = 0; cup++; }
-  if (cup > 3) {
+  if (cup > 5) {
     cup = 0; circuit = 0;
     carried.boardResults = [];
     carried.points = 10;
@@ -359,21 +359,22 @@ function stageShot(shot) {
     race.phase = 'racing';
     race.time = 64; race.raceTime = 64;
     const base = L + L * 0.262; // lap 2, item row just ahead
-    setKart(race.karts[1], base + 7.6, -0.05, 32.5); // leader, capped
+    setKart(race.karts[1], base + 6.2, -0.02, 32.5); // leader, capped, big in frame
     setKart(p, base, -0.55, 47.0); // sling released, passing the leader
     p.sling = 82; p.item = 'tide'; p.wasRiding = true; p.slingReleases = 5;
     p.boostT = 1.6; p.boostKind = 'sling';
     p.bestLap = 41.2;
-    const behind = [[2, -3.6, -0.98], [3, -5.0, 0.95], [4, -6.8, -0.62], [5, -8.6, 0.66],
-      [6, -11, -0.9], [7, -14, 0.4], [8, -19, -0.35], [9, -26, 0.5], [10, -36, -0.55], [11, -48, 0.1]];
+    const behind = [[2, -3.4, 0.72], [3, -4.8, -0.95], [4, -6.4, 0.5], [5, -8.2, -0.7],
+      [6, -10.5, 0.9], [7, -13, -0.4], [8, -16, 0.35], [9, -20, -0.8], [10, -25, 0.6],
+      [11, -31, -0.3], [12, -38, 0.45], [13, -46, -0.6], [14, -55, 0.2], [15, -65, -0.45]];
     for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 33);
     race.karts[1].sling = 0;
   } else if (shot === 'grid') {
     appPhase = 'race';
     race.phase = 'racing';
     race.time = 4.6; race.raceTime = 1.4;
-    for (const k of race.karts) { k.prog += 26; k.speed = 27 + (12 - k.position) * 0.7; }
-    p.speed = 29; p.sling = 18;
+    for (const k of race.karts) { k.prog += 30; k.speed = 26 + (16 - k.position) * 0.55; }
+    p.speed = 30; p.sling = 18; p.item = 'rocket';
   } else if (shot === 'shortcut') {
     appPhase = 'race';
     race.phase = 'racing';
@@ -388,7 +389,8 @@ function stageShot(shot) {
     p.drifting = true; p.driftT = 1.75; p.driftDir = -1; p.steer = -0.85;
     p.headingOffset = -0.52; p.sling = 34; p.item = 'horn';
     const behind = [[4, -6.5, -0.85], [5, -11, 0.75], [6, -17, -0.35], [7, -25, 0.55],
-      [8, -35, -0.6], [9, -47, 0.3], [10, -61, -0.45], [11, -77, 0.15]];
+      [8, -35, -0.6], [9, -47, 0.3], [10, -61, -0.45], [11, -77, 0.15], [12, -94, -0.5],
+      [13, -112, 0.4], [14, -131, -0.25], [15, -151, 0.55]];
     for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 32);
   } else if (shot === 'debrief') {
     appPhase = 'race';
@@ -401,12 +403,14 @@ function stageShot(shot) {
     race.karts[1].finished = true; race.karts[1].finishOrder = 1;
     race.finishCount = 2;
     const behind = [[2, -42, 0.4], [3, -58, -0.35], [4, -75, 0.15], [5, -93, -0.5],
-      [6, -112, 0.45], [7, -132, -0.1], [8, -153, 0.3], [9, -175, -0.42], [10, -198, 0.05], [11, -222, -0.3]];
+      [6, -112, 0.45], [7, -132, -0.1], [8, -153, 0.3], [9, -175, -0.42], [10, -198, 0.05],
+      [11, -222, -0.3], [12, -248, 0.35], [13, -275, -0.2], [14, -303, 0.5], [15, -332, -0.4]];
     for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 27);
     carried.boardResults = [
       { position: 2, grade: 'A' }, { position: 1, grade: 'S' }, { position: 3, grade: 'A' }, { position: 2, grade: 'A' },
-      { position: 4, grade: 'B' }, { position: 2, grade: 'A' }, null, null,
-      null, null, null, null, null, null, null, null];
+      { position: 4, grade: 'B' }, { position: 2, grade: 'A' }, { position: 1, grade: 'S' }, { position: 3, grade: 'A' },
+      { position: 2, grade: 'A' }, null, null, null,
+      null, null, null, null, null, null, null, null, null, null, null, null];
     race.boardResults = carried.boardResults;
     carried.points = 26;
     race.points = 26;
@@ -519,15 +523,14 @@ function frame(now) {
   if (!SHOT) effects.update(race, derived, time, dt);
   updateCamera(SHOT ? 1 : dt, time);
   if (SHOT === 'grid') {
-    const back = worldPos(race.track, -36, -3.4);
-    camera.position.set(back.x, 8.5, back.z);
-    const look = worldPos(race.track, 24, 0.1);
-    camera.lookAt(look.x, 1.2, look.z);
+    const wp = worldPos(race.track, race.player.prog, race.player.lat);
+    camera.position.set(wp.x - wp.tx * 13.5 + wp.nx * 4.6, 5.6, wp.z - wp.tz * 13.5 + wp.nz * 4.6);
+    camera.lookAt(wp.x + wp.tx * 17, 1.1, wp.z + wp.tz * 17);
   }
   if (SHOT === 'cover') {
     const wp = worldPos(race.track, race.player.prog, race.player.lat);
-    camera.position.set(wp.x - wp.tx * 9.6 + wp.nx * 3.6, 4.3, wp.z - wp.tz * 9.6 + wp.nz * 3.6);
-    camera.lookAt(wp.x + wp.tx * 12, 1.2, wp.z + wp.tz * 12);
+    camera.position.set(wp.x - wp.tx * 8.2 + wp.nx * 3.1, 3.7, wp.z - wp.tz * 8.2 + wp.nz * 3.1);
+    camera.lookAt(wp.x + wp.tx * 11, 1.1, wp.z + wp.tz * 11);
   }
   if (SHOT === 'shortcut') {
     const wp = worldPos(race.track, race.player.prog, race.player.lat);

@@ -1,5 +1,5 @@
 SS.modules['grid-slot-order'] = (() => {
-// The starting grid: 12 karts, two abreast, staggered rows astern of the
+// The starting grid: 16 karts, two abreast, staggered rows astern of the
 // line. You start P7 — deep enough that the wake economy matters at once.
 const MODULE = 'grid-slot-order';
 function gridSlot(index) {

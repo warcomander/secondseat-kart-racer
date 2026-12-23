@@ -91,7 +91,7 @@ function buildTrackMesh(race) {
     group.add(post);
   }
   const beam = new THREE.Mesh(new THREE.BoxGeometry(HALF_WIDTH * 2 + 3.4, 1.5, 0.7),
-    new THREE.MeshStandardMaterial({ map: signTexture(['SECONDSEAT GP', 'PELLHARBOUR CAUSEWAY'], '#16283c', '#ffffff', '#ffd23f'), roughness: 0.6 }));
+    new THREE.MeshStandardMaterial({ map: signTexture(['WAKESTEAL GP', 'PELLHARBOUR CAUSEWAY'], '#16283c', '#ffffff', '#ffd23f'), roughness: 0.6 }));
   beam.position.copy(start.pos).y = 8.2;
   beam.rotation.y = start.heading;
   group.add(beam);

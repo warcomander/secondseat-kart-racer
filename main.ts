@@ -1,4 +1,4 @@
-// SECONDSEAT hand-in program (Node 22, standard library only).
+// WAKESTEAL GP hand-in program (Node 22, standard library only).
 // Copies game/ and screenshots/ beside this file into /output and writes
 // /output/dossier.json with the vendored make.fun library, so the dossier
 // the judge reads is byte for byte the one the gate rebuilds.
@@ -30,7 +30,7 @@ const caps: DossierCaps = {
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
-  console.log(`SECONDSEAT dossier written: ${dossier.length} bytes`);
+  console.log(`WAKESTEAL GP dossier written: ${dossier.length} bytes`);
 } catch (err) {
   if (err instanceof DossierError) {
     console.error(`main.ts: dossier refused: ${err.message}`);

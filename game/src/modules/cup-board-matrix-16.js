@@ -1,5 +1,5 @@
 SS.modules['cup-board-matrix-16'] = (() => {
-// The 16-cell cup board: 4 cups across, 4 circuits down, each cell a
+// The 24-cell cup board: 6 cups across, 4 circuits down, each cell a
 // causeway with its surface and your best result stamped in it.
 const { CUPS } = SS.core.circuits;
 const MODULE = 'cup-board-matrix-16';

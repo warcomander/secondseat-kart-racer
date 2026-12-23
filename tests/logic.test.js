@@ -32,9 +32,9 @@ function check(name, ok, detail) {
 }
 
 // Title numbers are systems
-check('4 cups x 4 circuits = 16', CUPS.length === 4 && flatCircuitList().length === 16);
-check('12 karts', RACERS.length === 12);
-check('6 comeback items', ITEM_IDS.length === 6);
+check('6 cups x 4 circuits = 24', CUPS.length === 6 && flatCircuitList().length === 24);
+check('16 karts', RACERS.length === 16);
+check('12 comeback items', ITEM_IDS.length === 12);
 check('40+ mechanic modules', MODULE_COUNT >= 40, `${MODULE_COUNT} modules`);
 
 // Every module fires in the pipeline
@@ -45,7 +45,7 @@ check('40+ mechanic modules', MODULE_COUNT >= 40, `${MODULE_COUNT} modules`);
   runModules(ctx);
   const missing = MODULES.map((m) => m.MODULE).filter((name) => !ctx.fired.has(name));
   check('all modules fire', missing.length === 0, missing.join(',') || `${ctx.fired.size} fired`);
-  check('enumeration strip proves title', /16 CIRCUITS/.test(ctx.derived.enumeration), ctx.derived.enumeration);
+  check('enumeration strip proves title', /24 CIRCUITS/.test(ctx.derived.enumeration) && /16 KARTS/.test(ctx.derived.enumeration) && /12 COMEBACK/.test(ctx.derived.enumeration), ctx.derived.enumeration);
   check('banner is a decision', !!ctx.derived.banner.head, ctx.derived.banner.head);
 }
 
@@ -93,6 +93,19 @@ check('40+ mechanic modules', MODULE_COUNT >= 40, `${MODULE_COUNT} modules`);
   p.item = 'tide';
   useItem(race, p);
   check('tide surge boosts', p.boostT > 0);
+  p.item = 'magnet'; p.sling = 10;
+  useItem(race, p);
+  check('tow magnet charges sling +45', p.sling === 55, `sling ${p.sling}`);
+  p.item = 'rocket';
+  useItem(race, p);
+  check('twin rockets boost', p.boostT >= 2.2);
+  p.item = 'tail';
+  useItem(race, p);
+  check('tailwind boosts + shields', p.boostT >= 3.0 && p.shield === true);
+  p.item = 'whirl';
+  const hazardsBefore = race.hazards.length;
+  useItem(race, p);
+  check('whirlpool hazard dropped', race.hazards.length === hazardsBefore + 1);
 }
 
 // Full race: hold throttle with assist steering, finish 3 laps
@@ -114,19 +127,19 @@ check('40+ mechanic modules', MODULE_COUNT >= 40, `${MODULE_COUNT} modules`);
   const ctx = { race, player: race.player, dt: 0, derived: {}, fired: new Set() };
   runModules(ctx);
   check('debrief grade computed', /^[SABCD]$/.test(ctx.derived.grade), `grade ${ctx.derived.grade}`);
-  check('cup board has 16 cells', ctx.derived.boardCells.length === 16);
+  check('cup board has 24 cells', ctx.derived.boardCells.length === 24);
 }
 
 // Every circuit builds and has sane length
 {
   let ok = true; const lens = [];
-  for (let cup = 0; cup < 4; cup++) for (let c = 0; c < 4; c++) {
+  for (let cup = 0; cup < 6; cup++) for (let c = 0; c < 4; c++) {
     const race = createRace(cup, c, null);
     lens.push(Math.round(race.trackLength));
     if (race.trackLength < 650 || race.trackLength > 1500) ok = false;
-    if (race.karts.length !== 12 || race.itemBoxes.length !== 12) ok = false;
+    if (race.karts.length !== 16 || race.itemBoxes.length !== 12) ok = false;
   }
-  check('16 circuits build, 12 karts, 12 item boxes', ok, `lengths ${lens.join('/')}`);
+  check('24 circuits build, 16 karts, 12 item boxes', ok, `lengths ${lens.join('/')}`);
 }
 
 console.log(failures === 0 ? 'ALL LOGIC TESTS PASS' : `${failures} FAILURES`);

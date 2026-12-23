@@ -1,5 +1,5 @@
 SS.sim.race = (() => {
-// Race simulation: 12 karts on the causeway spline. Wake economy, drift,
+// Race simulation: 16 karts on the causeway spline. Wake economy, drift,
 // items, tidal gate, laps and finish — renderer reads, never decides.
 const { RACERS } = SS.core.racers;
 const { LAPS_PER_RACE, circuitAt } = SS.core.circuits;
@@ -96,6 +96,33 @@ function useItem(race, kart) {
   } else if (item === 'sail') {
     kart.shield = true;
     race.events.push({ type: 'sail', kart });
+  } else if (item === 'rocket') {
+    kart.boostT = Math.max(kart.boostT, 2.2);
+    kart.boostKind = 'rocket';
+    if (ahead && !ahead.shield) { kart.hornVictim = ahead; kart.hornWarnT = HORN_WARN_SECONDS; }
+    else if (ahead) { ahead.shield = false; }
+    race.events.push({ type: 'rocket', kart, victim: ahead });
+  } else if (item === 'magnet') {
+    kart.sling = Math.min(100, kart.sling + 45);
+    if (ahead) kart.lat = ahead.lat;
+    race.events.push({ type: 'magnet', kart });
+  } else if (item === 'crab') {
+    if (ahead && !ahead.shield) { ahead.slideT = 1.6; ahead.slideDir = ahead.lat >= 0 ? 1 : -1; }
+    else if (ahead) { ahead.shield = false; }
+    race.events.push({ type: 'crab', kart, victim: ahead });
+  } else if (item === 'lantern') {
+    for (const k of race.karts) {
+      if (k !== kart && k.prog > kart.prog && k.prog - kart.prog < 90 && !k.shield) k.blindT = BLIND_SECONDS;
+    }
+    race.events.push({ type: 'lantern', kart });
+  } else if (item === 'whirl') {
+    race.hazards.push({ kind: 'whirl', prog: kart.prog - 8, lat: kart.lat, expires: race.time + 16, owner: kart });
+    race.events.push({ type: 'whirl', kart });
+  } else if (item === 'tail') {
+    kart.boostT = Math.max(kart.boostT, 3.0);
+    kart.boostKind = 'tail';
+    kart.shield = true;
+    race.events.push({ type: 'tail', kart });
   }
   return true;
 }
