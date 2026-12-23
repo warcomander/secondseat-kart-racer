@@ -1,6 +1,8 @@
 SS.sim.race = (() => {
-// Race simulation: 16 karts on the causeway spline. Wake economy, drift,
-// items, tidal gate, laps and finish — renderer reads, never decides.
+// Race simulation: 16 karts on the causeway spline. Circular economy:
+// draft a wake -> tow meter fills -> 4 flawed powers unlock -> spending
+// a power cracks the tidal gate -> championship points reshuffle the
+// board and the next grid. Renderer reads, never decides.
 const { RACERS } = SS.core.racers;
 const { LAPS_PER_RACE, circuitAt } = SS.core.circuits;
 const { drawItem } = SS.core.items;
@@ -25,6 +27,22 @@ const { BLIND_SECONDS, blindSpeedFactor } = SS.modules['gull-flock-blind'];
 const { SPIN_SECONDS } = SS.modules['spin-exactly-once'];
 const { SURGE_SECONDS } = SS.modules['tide-surge-boost'];
 const { RESPAWN_SECONDS } = SS.modules['item-box-respawn'];
+const { POWERS, powerById } = SS.core.powers;
+const { meterRate } = SS.modules['tow-meter-charge'];
+const { decayRate } = SS.modules['tow-meter-decay-leader'];
+const { chainFor } = SS.modules['draft-chain-multiplier'];
+const { dragKmh, ridersBehind } = SS.modules['leader-tow-drag'];
+const { ANCHOR_DRAG_SECONDS, cornerFactor } = SS.modules['anchor-drop-power'];
+const { SAIL_SHIELD_SECONDS } = SS.modules['sail-shield-power'];
+const { surgeHolds } = SS.modules['tide-surge-power'];
+const { GULL_BLIND_SECONDS, reflectedBlind } = SS.modules['gull-blind-power'];
+const { inFog } = SS.modules['fog-bank-zones'];
+const { GATE_CRACK_SECONDS } = SS.modules['power-gate-crack'];
+const { champPoints } = SS.modules['championship-points-16'];
+const { MAGNET_PULL_MS, pullActive } = SS.modules['tow-magnet-pull'];
+const { CRAB_PINCH_LAT } = SS.modules['crab-claw-pinch'];
+const { WHIRLPOOL_SECONDS, WHIRLPOOL_DRAG_MS } = SS.modules['whirlpool-drag'];
+const { tailwindHolds } = SS.modules['tailwind-window'];
 
 const GATE_FRACTION = [0.6, 0.72];
 const ITEM_ROWS = [0.045, 0.3, 0.55, 0.84];
@@ -45,11 +63,14 @@ function createRace(cupIndex, circuitIndex, carried) {
       slingReleases: 0, itemsUsed: 0, nearMisses: 0, nearGate: false,
       curvatureAhead: 0, aiItemTimer: 4 + rng() * 8, aiLatJitter: (rng() - 0.5) * 0.5,
       hornWarnT: 0, hornVictim: null, slideT: 0, slideDir: 0, lastLap: 1,
+      towMeter: 0, draftChain: 1, rideSeconds: 0, towStolen: 0, powersUsed: 0,
+      anchorDragT: 0, sailShieldT: 0, magnetT: 0, rocketWarnT: 0, rocketVictim: null,
+      lanternT: 0, champBanked: false, aiPowerTimer: 6 + rng() * 8,
       headingOffset: 0, wheelSpin: 0,
     };
-    return resetKart(kart, gridSlot(i === 0 ? 6 : (i < 7 ? i - 1 : i)));
+    return resetKart(kart, gridSlot(i === 0 ? 8 : (i < 9 ? i - 1 : i)));
   });
-  // Player starts P7; rivals fill the rest of the grid in listed order.
+  // Player starts P9 of 16; rivals fill the rest of the grid in listed order.
   const itemBoxes = [];
   for (const f of ITEM_ROWS) for (const lat of [-0.52, 0, 0.52]) {
     itemBoxes.push({ prog: f * track.length, fraction: f, lat, respawnAt: 0 });
@@ -63,6 +84,8 @@ function createRace(cupIndex, circuitIndex, carried) {
     refit: carried ? carried.refit : { sail: 0, tyre: 0, keel: 0 },
     boardResults: carried ? carried.boardResults : [],
     cupPoints: carried ? carried.cupPoints : {},
+    championship: carried && carried.championship ? { ...carried.championship } : {},
+    gateForcedUntil: 0, gateCracks: 0,
     minimapPoints: track.samples.filter((_, i) => i % 12 === 0),
     gate: gateStateAt(0),
   };
@@ -95,35 +118,62 @@ function useItem(race, kart) {
     }
   } else if (item === 'sail') {
     kart.shield = true;
+    kart.sailShieldT = SAIL_SHIELD_SECONDS;
     race.events.push({ type: 'sail', kart });
-  } else if (item === 'rocket') {
-    kart.boostT = Math.max(kart.boostT, 2.2);
-    kart.boostKind = 'rocket';
-    if (ahead && !ahead.shield) { kart.hornVictim = ahead; kart.hornWarnT = HORN_WARN_SECONDS; }
-    else if (ahead) { ahead.shield = false; }
-    race.events.push({ type: 'rocket', kart, victim: ahead });
+  } else if (item === 'rockets') {
+    if (ahead) { kart.rocketVictim = ahead; kart.rocketWarnT = 0.7; race.events.push({ type: 'rocket-warn', kart, victim: ahead }); }
   } else if (item === 'magnet') {
-    kart.sling = Math.min(100, kart.sling + 45);
-    if (ahead) kart.lat = ahead.lat;
+    kart.magnetT = 3.2;
     race.events.push({ type: 'magnet', kart });
   } else if (item === 'crab') {
-    if (ahead && !ahead.shield) { ahead.slideT = 1.6; ahead.slideDir = ahead.lat >= 0 ? 1 : -1; }
-    else if (ahead) { ahead.shield = false; }
-    race.events.push({ type: 'crab', kart, victim: ahead });
+    if (ahead && !ahead.shield) { ahead.slideT = 0.8; ahead.slideDir = ahead.lat >= 0 ? 1 : -1; ahead.latVel += ahead.slideDir * CRAB_PINCH_LAT; race.events.push({ type: 'crab', kart, victim: ahead }); }
+    else if (ahead) { ahead.shield = false; race.events.push({ type: 'shield-block', kart, victim: ahead }); }
   } else if (item === 'lantern') {
-    for (const k of race.karts) {
-      if (k !== kart && k.prog > kart.prog && k.prog - kart.prog < 90 && !k.shield) k.blindT = BLIND_SECONDS;
-    }
+    kart.blindT = 0; kart.lanternT = 4;
     race.events.push({ type: 'lantern', kart });
-  } else if (item === 'whirl') {
-    race.hazards.push({ kind: 'whirl', prog: kart.prog - 8, lat: kart.lat, expires: race.time + 16, owner: kart });
-    race.events.push({ type: 'whirl', kart });
-  } else if (item === 'tail') {
-    kart.boostT = Math.max(kart.boostT, 3.0);
-    kart.boostKind = 'tail';
-    kart.shield = true;
-    race.events.push({ type: 'tail', kart });
+  } else if (item === 'whirlpool') {
+    race.hazards.push({ kind: 'whirlpool', prog: kart.prog - 10, lat: kart.lat, expires: race.time + WHIRLPOOL_SECONDS, owner: kart });
+    race.events.push({ type: 'whirlpool', kart });
+  } else if (item === 'tailwind') {
+    if (tailwindHolds(kart.lat)) { kart.boostT = Math.max(kart.boostT, 1.8); kart.boostKind = 'tailwind'; }
+    race.events.push({ type: 'tailwind', kart });
   }
+  return true;
+}
+
+// Spend tow meter on one of the 4 flawed powers. Unlock + cost are both
+// priced in meter; the weakness fires in the same breath as the effect.
+// Any power spent near the gate cracks the tidal gate open.
+function usePower(race, kart, powerId) {
+  const power = powerById(powerId);
+  if (!power || kart.finished) return false;
+  if (kart.towMeter < power.unlock || kart.towMeter < power.cost) return false;
+  kart.towMeter -= power.cost;
+  kart.powersUsed++;
+  const ahead = hornTarget(race.karts, kart);
+  const fraction = (((kart.prog % race.trackLength) + race.trackLength) % race.trackLength) / race.trackLength;
+  if (powerId === 'anchor') {
+    if (ahead && !ahead.shield) { ahead.speed = Math.min(ahead.speed, 12); ahead.slideT = Math.max(ahead.slideT, 0.5); }
+    else if (ahead) ahead.shield = false;
+    kart.anchorDragT = ANCHOR_DRAG_SECONDS; // weakness: slow in corners
+  } else if (powerId === 'sail') {
+    kart.shield = true;
+    kart.sailShieldT = SAIL_SHIELD_SECONDS; // weakness: barnacle slick tears it off
+  } else if (powerId === 'tide') {
+    if (surgeHolds(kart.curvatureAhead || 0)) { kart.boostT = Math.max(kart.boostT, 2.6); kart.boostKind = 'tide-power'; }
+    // weakness: in a bend the wave dumps you — meter spent, no boost
+  } else if (powerId === 'gull') {
+    if (ahead && !ahead.shield) ahead.blindT = GULL_BLIND_SECONDS;
+    else if (ahead) ahead.shield = false;
+    const reflect = reflectedBlind(inFog(fraction)); // weakness: fog blinds you too
+    if (reflect > 0) kart.blindT = Math.max(kart.blindT, reflect);
+  }
+  if (kart.nearGate || (fraction > 0.48 && fraction < GATE_FRACTION[1] + 0.04)) {
+    race.gateForcedUntil = race.time + GATE_CRACK_SECONDS;
+    race.gateCracks++;
+    race.events.push({ type: 'gate-crack', kart, power: powerId });
+  }
+  race.events.push({ type: 'power', kart, power: powerId });
   return true;
 }
 
@@ -160,7 +210,8 @@ function aiInput(race, kart, order) {
   let targetLat = aiTargetLat(kart, ahead, racingLat);
   const fraction = ((kart.prog % race.trackLength) + race.trackLength) % race.trackLength / race.trackLength;
   const gate = gateStateAt(race.time);
-  if (fraction > 0.5 && fraction < GATE_FRACTION[0] && gate.open && kart.brave > 0.62) targetLat = 0.78;
+  const gateOpen = gate.open || race.time < (race.gateForcedUntil || 0);
+  if (fraction > 0.5 && fraction < GATE_FRACTION[0] && gateOpen && kart.brave > 0.62) targetLat = 0.78;
   for (const h of race.hazards) {
     const d = h.prog - kart.prog;
     if (d > 4 && d < 30 && Math.abs(h.lat - kart.lat) < 0.4) targetLat = h.lat > 0 ? h.lat - 0.85 : h.lat + 0.85;
@@ -196,6 +247,7 @@ function stepKart(race, kart, input, dt, order) {
   kart.nearGate = fraction > 0.48 && fraction < GATE_FRACTION[1] + 0.04;
   const inGate = fraction >= GATE_FRACTION[0] && fraction <= GATE_FRACTION[1] && kart.lat > 0.55;
   const gate = gateStateAt(race.time);
+  const gateOpen = gate.open || race.time < (race.gateForcedUntil || 0);
 
   // Drift state
   const wantDrift = input.drift && Math.abs(input.steer) > 0.25 && kart.speed > 15 && kart.spinT <= 0;
@@ -226,7 +278,16 @@ function stepKart(race, kart, input, dt, order) {
   } else if (eff > 0.12) {
     kart.sling = Math.min(100, kart.sling + chargeRate(eff, ahead ? ahead.sailWidth : 1) * dt);
     kart.wasRiding = true;
+    // Circular economy: the stolen tow fills the meter, chain-multiplied.
+    kart.rideSeconds += dt;
+    kart.draftChain = chainFor(kart.rideSeconds);
+    const gained = meterRate(eff, kart.draftChain) * dt;
+    kart.towMeter = Math.min(100, kart.towMeter + gained);
+    kart.towStolen += gained;
   } else {
+    kart.rideSeconds = 0;
+    kart.draftChain = 1;
+    kart.towMeter = Math.max(0, kart.towMeter - decayRate(kart.position, eff) * dt);
     if (shouldRelease(kart.sling, alignment, kart.wasRiding) && kart.spinT <= 0) {
       kart.boostT = Math.max(kart.boostT, boostSeconds(kart.sling));
       kart.boostKind = 'sling';
@@ -243,6 +304,12 @@ function stepKart(race, kart, input, dt, order) {
   if (!kart.isPlayer) top *= kart.skill * bandFactor(kart.prog - race.player.prog);
   if (kart.blindT > 0) top *= blindSpeedFactor(kart.blindT);
   if (kart.boostKind === 'tide' && kart.boostT > 0) top = Math.max(top, 47);
+  if (kart.boostKind === 'tide-power' && kart.boostT > 0) {
+    if (surgeHolds(sample.curvature)) top = Math.max(top, 47);
+    else kart.boostT = 0; // weakness: the wave dumps you in a bend
+  }
+  if (kart.position === 1) top -= dragKmh(ridersBehind(race)) / 3.6; // towing the pack
+  if (ahead && pullActive(ahead.prog - kart.prog, kart.magnetT)) top += MAGNET_PULL_MS;
   if (kart.spinT > 0) {
     kart.speed = Math.max(5, kart.speed - 26 * dt);
   } else if (input.throttle > 0) {
@@ -255,8 +322,8 @@ function stepKart(race, kart, input, dt, order) {
     kart.speed = Math.max(0, kart.speed - 3.4 * dt);
   }
   kart.speed = Math.max(0, kart.speed - shoulderDrag(kart.lat) * dt);
-  if (inGate && !gate.open) kart.speed = Math.max(9, kart.speed - 20 * dt); // flooded cut
-  const cornerLimit = cornerSpeed(sample.curvature, grip);
+  if (inGate && !gateOpen) kart.speed = Math.max(9, kart.speed - 20 * dt); // flooded cut
+  const cornerLimit = cornerSpeed(sample.curvature, grip) * cornerFactor(kart.anchorDragT);
   if (kart.speed > cornerLimit + 7 && !kart.drifting) {
     kart.speed -= (kart.speed - cornerLimit) * 0.55 * dt;
     kart.lat += sample.curveSign * 0.22 * dt; // pushed wide
@@ -274,7 +341,7 @@ function stepKart(race, kart, input, dt, order) {
 
   // Progress (shortcut cuts distance: progress runs faster inside the gate)
   let progRate = kart.speed;
-  if (inGate && gate.open) progRate *= 1.38;
+  if (inGate && gateOpen) progRate *= 1.38;
   kart.prog += progRate * dt;
   kart.wheelSpin += kart.speed * dt * 2.4;
 
@@ -296,11 +363,14 @@ function stepKart(race, kart, input, dt, order) {
   for (const h of race.hazards) {
     if (h.owner === kart || race.time > h.expires) continue;
     const d = h.prog - kart.prog;
-    if (Math.abs(d) < 3 && Math.abs(h.lat - kart.lat) < (h.kind === 'anchor' ? 0.34 : 0.3)) {
-      h.expires = race.time; // consumed
+    if (Math.abs(d) < (h.kind === 'whirlpool' ? 16 : 3) && Math.abs(h.lat - kart.lat) < (h.kind === 'anchor' ? 0.34 : 0.3)) {
+      if (h.kind !== 'whirlpool') h.expires = race.time; // consumed
       if (h.kind === 'slick') {
-        if (kart.shield) { kart.shield = false; race.events.push({ type: 'shield-block', kart }); }
+        // Barnacle tears the sail shield clean off AND still slides you.
+        if (kart.shield) { kart.shield = false; kart.sailShieldT = 0; kart.slideT = 0.45; kart.slideDir = kart.lat >= h.lat ? 1 : -1; kart.speed *= 0.92; race.events.push({ type: 'sail-torn', kart }); }
         else { kart.slideT = 0.9; kart.slideDir = kart.lat >= h.lat ? 1 : -1; kart.speed *= 0.82; race.events.push({ type: 'slick-hit', kart }); }
+      } else if (h.kind === 'whirlpool') {
+        kart.speed = Math.max(8, kart.speed - WHIRLPOOL_DRAG_MS * dt * 8);
       } else {
         if (kart.shield) { kart.shield = false; race.events.push({ type: 'shield-block', kart }); }
         else { kart.speed = Math.min(kart.speed, 11); race.events.push({ type: 'anchor-hit', kart }); }
@@ -310,6 +380,17 @@ function stepKart(race, kart, input, dt, order) {
 
   // Timers
   kart.boostT = Math.max(0, kart.boostT - dt);
+  kart.anchorDragT = Math.max(0, kart.anchorDragT - dt);
+  kart.magnetT = Math.max(0, kart.magnetT - dt);
+  kart.lanternT = Math.max(0, kart.lanternT - dt);
+  if (kart.sailShieldT > 0) { kart.sailShieldT -= dt; if (kart.sailShieldT <= 0) kart.shield = false; }
+  if (kart.rocketWarnT > 0) {
+    kart.rocketWarnT -= dt;
+    if (kart.rocketWarnT <= 0 && kart.rocketVictim) {
+      applySpin(race, kart.rocketVictim, 'rockets');
+      kart.rocketVictim = null;
+    }
+  }
   kart.spinT = Math.max(0, kart.spinT - dt);
   kart.blindT = Math.max(0, kart.blindT - dt);
   kart.slideT = Math.max(0, kart.slideT - dt);
@@ -335,6 +416,10 @@ function stepKart(race, kart, input, dt, order) {
   if (!kart.finished && kart.prog >= race.trackLength * race.laps) {
     kart.finished = true;
     kart.finishOrder = ++race.finishCount;
+    if (!kart.champBanked) {
+      kart.champBanked = true;
+      race.championship[kart.name] = (race.championship[kart.name] || 0) + champPoints(kart.finishOrder);
+    }
     kart.finishTime = race.raceTime;
     race.events.push({ type: 'finish', kart });
   }
@@ -360,12 +445,19 @@ function stepRace(race, playerInput, dt) {
     if (kart.isPlayer) {
       input = playerInput;
       if (input.useItem) useItem(race, kart);
+      if (input.usePower) usePower(race, kart, input.usePower);
     } else {
       input = aiInput(race, kart, order);
       kart.aiItemTimer -= dt;
       if (kart.item && kart.aiItemTimer <= 0) {
         useItem(race, kart);
         kart.aiItemTimer = 5 + race.rng() * 9;
+      }
+      kart.aiPowerTimer -= dt;
+      if (kart.aiPowerTimer <= 0) {
+        const ready = POWERS.filter((p) => kart.towMeter >= p.unlock && kart.towMeter >= p.cost);
+        if (ready.length) usePower(race, kart, ready[Math.floor(race.rng() * ready.length)].id);
+        kart.aiPowerTimer = 6 + race.rng() * 9;
       }
     }
     if (kart.finished) input = { throttle: 0.4, brake: 0, steer: 0, drift: false };
@@ -390,5 +482,5 @@ function stepRace(race, playerInput, dt) {
   race.hazards = race.hazards.filter((h) => race.time <= h.expires + 0.01);
   return race;
 }
-return { GATE_FRACTION, ITEM_ROWS, createRace, useItem, stepRace };
+return { GATE_FRACTION, ITEM_ROWS, createRace, useItem, usePower, stepRace };
 })();

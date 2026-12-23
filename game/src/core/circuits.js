@@ -21,29 +21,29 @@ const CUPS = [
     { name: 'Keelhaul Kink', seed: 79, scale: 1.03, mirror: 1, surface: 'wet cobble', grip: 0.86, sky: 0 },
     { name: 'Spare Sail Straight', seed: 83, scale: 1.09, mirror: -1, surface: 'dry tarmac', grip: 0.99, sky: 1 },
   ]},
-  { name: 'SECONDSEAT CUP', circuits: [
+  { name: 'TOWROPE CUP', circuits: [
     { name: 'Wake Rider Ring', seed: 89, scale: 1.06, mirror: 1, surface: 'wet cobble', grip: 0.85, sky: 3 },
     { name: 'Leader Cap Causeway', seed: 97, scale: 1.0, mirror: -1, surface: 'dry tarmac', grip: 1.0, sky: 0 },
     { name: 'Hold Two Seconds', seed: 101, scale: 1.13, mirror: 1, surface: 'sand dust', grip: 0.9, sky: 1 },
     { name: 'Pass Now Pier', seed: 103, scale: 0.96, mirror: -1, surface: 'wet cobble', grip: 0.84, sky: 2 },
   ]},
-  { name: 'WAKESTEAL CUP', circuits: [
-    { name: 'Chain Reaction Causeway', seed: 107, scale: 1.1, mirror: -1, surface: 'dry tarmac', grip: 1.0, sky: 3 },
-    { name: 'Capped Leader Loop', seed: 109, scale: 0.93, mirror: 1, surface: 'wet cobble', grip: 0.85, sky: 0 },
-    { name: 'Tow Magnet Mile', seed: 113, scale: 1.04, mirror: -1, surface: 'sand dust', grip: 0.89, sky: 1 },
-    { name: 'Twin Rocket Straight', seed: 127, scale: 1.14, mirror: 1, surface: 'dry tarmac', grip: 0.99, sky: 2 },
+  { name: 'ANCHOR CUP', circuits: [
+    { name: 'Anchor Drag Bend', seed: 107, scale: 1.02, mirror: 1, surface: 'wet cobble', grip: 0.85, sky: 1 },
+    { name: 'Barnacle Alley', seed: 109, scale: 0.93, mirror: -1, surface: 'sand dust', grip: 0.89, sky: 2 },
+    { name: 'Towmeter Straight', seed: 113, scale: 1.14, mirror: 1, surface: 'dry tarmac', grip: 1.0, sky: 3 },
+    { name: 'Gullblind Fogbank', seed: 127, scale: 0.98, mirror: -1, surface: 'wet cobble', grip: 0.83, sky: 0 },
   ]},
-  { name: 'LANTERNFALL CUP', circuits: [
-    { name: 'Dusk Flip Driftway', seed: 131, scale: 0.98, mirror: -1, surface: 'wet cobble', grip: 0.83, sky: 3 },
-    { name: 'Crab Claw Corner', seed: 137, scale: 1.07, mirror: 1, surface: 'sand dust', grip: 0.9, sky: 0 },
-    { name: 'Whirlpool Wharf', seed: 139, scale: 1.0, mirror: -1, surface: 'wet cobble', grip: 0.86, sky: 1 },
-    { name: 'Tailwind Terminus', seed: 149, scale: 1.12, mirror: 1, surface: 'dry tarmac', grip: 1.0, sky: 2 },
+  { name: 'CHAMPION CUP', circuits: [
+    { name: 'Standings Shuffle', seed: 131, scale: 1.07, mirror: -1, surface: 'dry tarmac', grip: 0.99, sky: 2 },
+    { name: 'Powercrack Gate', seed: 137, scale: 1.0, mirror: 1, surface: 'wet cobble', grip: 0.86, sky: 3 },
+    { name: 'Flawed Four Loop', seed: 139, scale: 0.91, mirror: -1, surface: 'sand dust', grip: 0.9, sky: 1 },
+    { name: 'Towrope Final', seed: 149, scale: 1.11, mirror: 1, surface: 'wet cobble', grip: 0.84, sky: 0 },
   ]},
 ];
 const CIRCUIT_COUNT = 24;
 const LAPS_PER_RACE = 3;
 function circuitAt(cupIndex, circuitIndex) {
-  return CUPS[cupIndex % 6].circuits[circuitIndex % 4];
+  return CUPS[cupIndex % CUPS.length].circuits[circuitIndex % 4];
 }
 function flatCircuitList() {
   const out = [];

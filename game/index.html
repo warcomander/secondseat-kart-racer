@@ -3,12 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WAKESTEAL GP — steal the leader's wake</title>
+<title>TOWROPE GP — first place tows the whole pack</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; overflow: hidden; background: #16283c;
     font-family: "Arial Black", system-ui, -apple-system, "Segoe UI", sans-serif; }
   #game-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Cinematic dusk vignette: darkens frame edges only, sits below the HUD */
+  #cine-vignette { position: absolute; inset: 0; z-index: 2; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(10,6,32,.34), transparent 18%, transparent 82%, rgba(10,6,32,.42)),
+      radial-gradient(ellipse at 50% 46%, transparent 50%, rgba(12,6,34,.38) 82%, rgba(6,3,22,.66) 100%); }
   .hud { position: absolute; color: #fff; pointer-events: none; z-index: 5; }
   /* Top bar */
   #topbar { top: 0; left: 0; right: 0; height: 54px; display: flex; align-items: center;
@@ -22,56 +27,65 @@
   #gap-readout { font-size: 24px; color: #ffb36b; white-space: nowrap; text-align: right; }
   #gap-readout small { display: block; font-size: 12px; color: #cfe8f2; font-family: system-ui, sans-serif; font-weight: 800; letter-spacing: 1.5px; }
   /* Decision banner */
-  #banner { top: 68px; left: 50%; transform: translateX(-50%); text-align: center;
-    background: rgba(10,24,38,.9); border: 3px solid #ffd23f; border-radius: 14px;
-    padding: 8px 30px 10px; min-width: 560px; max-width: 78%; }
-  #banner-head { font-size: 31px; color: #7fe8ff; letter-spacing: 1px; white-space: nowrap; }
+  #banner { top: 66px; left: 50%; transform: translateX(-50%); text-align: center;
+    background: rgba(10,24,38,.92); border: 4px solid #ffd23f; border-radius: 14px;
+    padding: 9px 34px 11px; min-width: 560px; max-width: 86%; }
+  #banner-head { font-size: 34px; color: #7fe8ff; letter-spacing: .5px; white-space: nowrap; }
   #banner-sub { font-size: 21px; color: #ffd23f; letter-spacing: .6px; white-space: nowrap; margin-top: 2px; }
   /* Item card */
-  #item-card { top: 196px; left: 16px; width: 118px; text-align: center;
+  #item-card { top: 188px; left: 14px; width: 128px; text-align: center;
     background: rgba(247,242,228,.95); color: #16202c; border: 3px solid #16202c; border-radius: 14px; padding: 7px 6px 9px; }
-  #item-card .label { font-size: 14px; letter-spacing: 2px; }
-  #item-icon { width: 62px; height: 62px; margin: 4px auto; border-radius: 50%;
+  #item-card .label { font-size: 15px; letter-spacing: 2px; }
+  #item-icon { width: 70px; height: 70px; margin: 4px auto; border-radius: 50%;
     background: #d8d2c2; display: flex; align-items: center; justify-content: center;
-    font-size: 36px; color: #fff; border: 3px solid #16202c; }
-  #item-name { font-size: 13px; line-height: 1.15; min-height: 30px; }
-  #item-warn { font-size: 10.5px; font-family: system-ui, sans-serif; font-weight: 700; color: #5a4a2a; line-height: 1.2; }
+    font-size: 40px; color: #fff; border: 3px solid #16202c; }
+  #item-name { font-size: 15px; line-height: 1.15; min-height: 30px; }
+  #item-warn { font-size: 11.5px; font-family: system-ui, sans-serif; font-weight: 700; color: #5a4a2a; line-height: 1.2; }
   /* Standings */
-  #standings { top: 196px; right: 16px; width: 196px; background: rgba(10,24,38,.86);
-    border: 2px solid rgba(255,210,63,.65); border-radius: 12px; padding: 8px 11px;
-    font-family: system-ui, sans-serif; font-weight: 800; font-size: 15px; }
+  #standings { top: 188px; right: 14px; width: 198px; background: rgba(10,24,38,.88);
+    border: 2.5px solid rgba(255,210,63,.7); border-radius: 12px; padding: 8px 12px 9px;
+    font-family: system-ui, sans-serif; font-weight: 800; font-size: 16.5px; }
+  #standings .head { display: flex; justify-content: space-between; color: #ffd23f;
+    font-size: 12.5px; letter-spacing: 1.6px; padding-bottom: 4px; margin-bottom: 3px;
+    border-bottom: 2px solid rgba(127,232,255,.35); }
   #standings .row { display: flex; justify-content: space-between; padding: 2px 0; color: #d9ecf4; }
   #standings .row.you { color: #16202c; background: #ffd23f; border-radius: 5px; padding: 2px 6px; margin: 0 -6px; }
-  #standings .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  #standings .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; }
   /* Minimap */
-  #minimap-card { top: 398px; right: 16px; width: 196px; background: rgba(247,242,228,.94);
+  #minimap-card { top: 414px; right: 14px; width: 198px; background: rgba(247,242,228,.94);
     border: 3px solid #16202c; border-radius: 14px; padding: 6px 8px 4px; color: #16202c; text-align: center; }
-  #minimap-card .label { font-size: 13px; letter-spacing: 2px; }
-  #minimap { width: 176px; height: 108px; display: block; margin: 0 auto; }
-  #gate-chip { font-size: 13px; color: #083b4c; padding-bottom: 3px; }
+  #minimap-card .label { font-size: 14px; letter-spacing: 2px; }
+  #minimap { width: 174px; height: 130px; display: block; margin: 0 auto; }
+  #gate-chip { font-size: 14.5px; font-weight: 900; font-family: system-ui, sans-serif; color: #083b4c; padding-bottom: 3px; }
   /* Bottom bar */
-  #bottombar { left: 0; right: 0; bottom: 0; height: 124px;
+  #bottombar { left: 0; right: 0; bottom: 0; height: 112px;
     background: linear-gradient(0deg, rgba(10,24,38,.96), rgba(10,24,38,.84));
-    border-top: 4px solid #ffd23f; display: flex; align-items: center; padding: 6px 20px 24px; gap: 22px; }
+    border-top: 4px solid #ffd23f; display: flex; align-items: center; padding: 7px 20px 27px; gap: 22px; }
   #wake-block { flex: 1; }
-  #wake-label { font-size: 19px; color: #7fe8ff; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
-  #wake-label .pct { color: #fff; }
-  #wake-track { height: 24px; background: #2c4258; border: 2px solid #7fe8ff; border-radius: 8px; overflow: hidden; margin-top: 4px; position: relative; }
+  #wake-label { font-size: 20.5px; white-space: nowrap; color: #7fe8ff; letter-spacing: 1.5px; display: flex; justify-content: space-between; }
+  #wake-label .pct { color: #fff; font-size: 21.5px; }
+  #wake-track { height: 34px; background: #2c4258; border: 3px solid #7fe8ff; border-radius: 9px; overflow: hidden; margin-top: 4px; position: relative; }
   #wake-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #19c2e6, #7fe8ff, #ffd23f); }
   #wake-release-mark { position: absolute; left: 40%; top: 0; bottom: 0; width: 3px; background: #fff; opacity: .85; }
+  .wtick { position: absolute; top: 0; bottom: 0; width: 3px; background: rgba(255,255,255,.9);
+    box-shadow: 0 0 3px rgba(10,24,38,.8); pointer-events: none; }
+  .wtick.end b { transform: translateX(-96%); }
+  .wtick b { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+    font-family: system-ui, sans-serif; font-weight: 900; font-size: 12px; color: #fff;
+    text-shadow: 0 1px 2px #0a1826, 0 0 4px #0a1826; letter-spacing: .5px; }
   #tyre-row { display: flex; align-items: center; gap: 10px; margin-top: 5px;
-    font-family: system-ui, sans-serif; font-weight: 900; font-size: 11.5px; color: #ffb3d9; letter-spacing: 1px; }
-  #tyre-track { width: 150px; height: 9px; background: #2c4258; border-radius: 5px; overflow: hidden; }
+    font-family: system-ui, sans-serif; font-weight: 900; font-size: 12.5px; color: #ffb3d9; letter-spacing: 1px; }
+  #tyre-track { width: 170px; height: 10px; background: #2c4258; border-radius: 5px; overflow: hidden; }
   #tyre-fill { height: 100%; width: 30%; background: linear-gradient(90deg, #7fe870, #ffd23f, #e63b2e); }
   #race-clock { color: #cfe8f2; }
   #gear-line { font-size: 14px; color: #7fe8ff; letter-spacing: 2px; text-align: right; }
   #drift-chip { font-size: 16px; color: #ffb3d9; white-space: nowrap; text-align: center; min-width: 132px; }
   #drift-chip small { display: block; color: #cfe8f2; font-family: system-ui, sans-serif; font-weight: 800; font-size: 11.5px; letter-spacing: 1px; }
   #speed-block { text-align: right; white-space: nowrap; }
-  #speed { font-size: 58px; line-height: .95; }
+  #speed { font-size: 62px; line-height: .95; }
   #speed small { font-size: 19px; color: #ffd23f; }
   #strip { position: absolute; left: 0; right: 0; bottom: 3px; text-align: center;
-    font-size: 13.5px; letter-spacing: 1.6px; color: #ffe9a8; z-index: 6; pointer-events: none; }
+    font-size: 14.5px; letter-spacing: 1.6px; color: #ffe9a8; z-index: 6; pointer-events: none; }
   /* Centre overlays */
   .overlay { position: absolute; inset: 0; z-index: 10; display: none;
     align-items: center; justify-content: center; flex-direction: column;
@@ -85,27 +99,25 @@
     padding: 11px 34px; border-radius: 12px; border: 3px solid #ffd23f; cursor: pointer; pointer-events: auto; }
   .overlay .controls { margin-top: 13px; font-family: system-ui, sans-serif; font-weight: 800;
     font-size: 14.5px; color: #cfe8f2; letter-spacing: .6px; }
-  #board { display: grid; grid-template-columns: repeat(6, 150px); gap: 7px; margin-top: 14px; }
-  #chain-chip { font-size: 15px; color: #ffd23f; letter-spacing: 1.2px; margin-top: 4px; }
-  #roulette { display: flex; gap: 3px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
-  .roulette-cell { width: 22px; height: 22px; border-radius: 6px; border: 2px solid #16202c; color: #16202c; font-size: 13px; display: flex; align-items: center; justify-content: center; }
-  .roulette-cell.held { outline: 3px solid #e63b2e; }
+  #board { display: grid; grid-template-columns: repeat(6, 148px); gap: 8px; margin-top: 16px; }
   .cell { background: rgba(247,242,228,.94); color: #16202c; border: 3px solid #16202c; border-radius: 10px;
     padding: 7px 9px; text-align: left; font-family: system-ui, sans-serif; }
   .cell .cup { font-size: 10.5px; font-weight: 900; letter-spacing: 1.6px; color: #b03a2e; }
-  .cell .name { font-size: 15.5px; font-weight: 900; line-height: 1.15; }
+  .cell .name { font-size: 13px; font-weight: 900; line-height: 1.15; }
   .cell .meta { font-size: 11.5px; font-weight: 700; color: #4a5a68; }
   .cell.next { outline: 4px solid #ffd23f; }
   .cell.done { background: #ffe9a8; }
   #debrief-panel { background: rgba(10,24,38,.94); border: 4px solid #ffd23f; border-radius: 18px;
-    padding: 9px 24px 10px; max-width: 1020px; max-height: 97vh; }
-  #debrief-panel h2 { font-size: 29px; letter-spacing: 1.2px; }
-  #debrief-grade { font-size: 21px; color: #ffd23f; margin: 2px 0; }
+    padding: 9px 22px 10px; max-width: 1040px; max-height: 97vh; }
+  #debrief-panel h2 { font-size: 27px; letter-spacing: 1.2px; }
+  #debrief-grade { font-size: 19px; color: #ffd23f; margin: 2px 0; }
   #debrief-rows { font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px;
-    text-align: left; margin: 4px auto; max-width: 560px; line-height: 1.38; color: #d9ecf4; }
-  #board-debrief .cell { padding: 4px 8px; }
-  #board-debrief .cell .name { font-size: 12px; }
-  #board-debrief .cell .meta { font-size: 10.5px; }
+    text-align: left; margin: 4px auto; max-width: 620px; line-height: 1.3; color: #d9ecf4; }
+  #board-debrief .cell { padding: 3px 7px; }
+  #board-debrief .cell .name { font-size: 11.5px; }
+  #board-debrief .cell .meta { font-size: 9.5px; }
+  #board-debrief .cell .cup { font-size: 9px; }
+  #debrief-overlay { background: rgba(8,18,30,.62); }
   #debrief-panel .cta { margin-top: 10px; padding: 8px 28px; font-size: 20px; }
   #refit-row { display: flex; gap: 12px; justify-content: center; margin-top: 12px; }
   .refit { pointer-events: auto; cursor: pointer; background: #2470e0; color: #fff; border: 3px solid #fff;
@@ -118,22 +130,86 @@
   #flash { position: absolute; top: 168px; left: 50%; transform: translateX(-50%); z-index: 8;
     font-size: 27px; color: #fff; background: rgba(230,59,46,.92); border: 3px solid #ffd23f;
     border-radius: 11px; padding: 5px 24px; display: none; pointer-events: none; white-space: nowrap; }
+  #power-cards { position: absolute; left: 14px; bottom: 122px; z-index: 6; display: flex; gap: 7px; pointer-events: none; }
+  .pcard { width: 218px; background: rgba(10,24,38,.9); border: 3px solid #5a6a7a; border-radius: 12px;
+    padding: 7px 10px 8px; color: #9fb4c4; }
+  .pcard.unlocked { border-color: #7fe8ff; color: #d9ecf4; }
+  .pcard.armed { border-color: #ffd23f; background: rgba(122,26,16,.92); color: #fff;
+    box-shadow: 0 0 14px rgba(255,210,63,.55); }
+  .pcard .pname { font-size: 15.5px; letter-spacing: .3px; white-space: nowrap;
+    display: flex; justify-content: space-between; align-items: center; }
+  .pcard .pcost { background: #ffd23f; color: #16202c; border-radius: 6px; padding: 0 7px;
+    font-size: 15px; margin-left: 6px; }
+  .pcard.locked .pcost { background: #5a6a7a; color: #d9ecf4; }
+  .pcard .pweak { font-family: system-ui, sans-serif; font-weight: 900; font-size: 12px;
+    color: #ffb36b; letter-spacing: .1px; white-space: nowrap; margin-top: 3px; }
+  .pcard.armed .pweak { color: #ffd23f; }
+  #roulette-strip { position: absolute; left: 14px; top: 376px; z-index: 6; display: flex; gap: 3px; pointer-events: none; }
+  .rchip { width: 26px; height: 26px; border-radius: 6px; background: rgba(10,24,38,.85); color: #9fd8e8;
+    border: 1.5px solid #5a6a7a; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; font-family: system-ui, sans-serif; font-weight: 900; }
+  .rchip.held { background: #ffd23f; color: #16202c; border-color: #fff; }
   #blind-vignette { position: absolute; inset: 0; z-index: 7; pointer-events: none; display: none;
     background: radial-gradient(ellipse at 50% 50%, transparent 26%, rgba(245,250,255,.88) 78%); }
+  /* Circuit menu: a panel over the living harbour, never the whole frame */
+  #circuits-overlay { background: radial-gradient(ellipse at 50% 44%, rgba(10,24,38,.12), rgba(10,24,38,.55)); }
+  #circuits-panel { background: rgba(10,24,38,.92); border: 4px solid #ffd23f; border-radius: 18px;
+    padding: 12px 18px 10px; width: min(1060px, 92vw); }
+  #circuits-panel h2 { font-size: 34px; letter-spacing: 2px; }
+  #circuits-panel h2 .seat { color: #ffd23f; }
+  #circuits-sub { font-size: 16px; color: #7fe8ff; letter-spacing: 1.4px; margin: 2px 0 10px; }
+  #circuits-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .cup-col { display: flex; flex-direction: column; gap: 7px; }
+  .cup-head { font-size: 14.5px; letter-spacing: 1px; color: #ffd23f; text-align: center;
+    background: rgba(230,59,46,.85); border-radius: 8px; padding: 5px 2px; }
+  .circuit-cell { pointer-events: auto; cursor: pointer; text-align: left; font-family: system-ui, sans-serif;
+    background: rgba(247,242,228,.94); color: #16202c; border: 3px solid #16202c; border-radius: 10px;
+    padding: 6px 9px 5px; min-height: 66px; }
+  .circuit-cell .cname { font-size: 14.5px; font-weight: 900; line-height: 1.12; }
+  .circuit-cell .cmeta { font-size: 11px; font-weight: 700; color: #4a5a68; margin-top: 3px; line-height: 1.25; }
+  .circuit-cell.done { background: #ffe9a8; }
+  .circuit-cell.selected { background: #ffd23f; outline: 4px solid #fff; box-shadow: 0 0 18px rgba(255,210,63,.8); }
+  .circuit-cell .ctag { display: inline-block; font-size: 10px; font-weight: 900; letter-spacing: 1px;
+    background: #e63b2e; color: #fff; border-radius: 4px; padding: 1px 5px; margin-bottom: 3px; }
+  #circuits-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; gap: 14px; }
+  #circuits-selected { font-size: 19px; color: #fff; letter-spacing: .6px; text-align: left; }
+  #circuits-selected small { display: block; font-family: system-ui, sans-serif; font-weight: 800;
+    font-size: 12.5px; color: #9fd8e8; letter-spacing: 1px; margin-top: 2px; }
+  #circuits-foot .cta { margin-top: 0; font-size: 20px; padding: 9px 26px; white-space: nowrap; }
+  #circuits-back { background: #2470e0; }
+  /* Podium: banner + standings over the 3D steps, scene stays visible */
+  #podium-overlay { background: linear-gradient(180deg, rgba(10,24,38,.42), transparent 34%, transparent 72%, rgba(10,24,38,.5));
+    justify-content: flex-start; pointer-events: none; }
+  #podium-banner { margin-top: 18px; background: rgba(10,24,38,.9); border: 4px solid #ffd23f;
+    border-radius: 16px; padding: 10px 42px 12px; }
+  #podium-title { font-size: 38px; letter-spacing: 1.5px; color: #ffd23f; white-space: nowrap; }
+  #podium-sub { font-size: 18px; color: #7fe8ff; letter-spacing: 1.6px; margin-top: 2px; white-space: nowrap; }
+  #podium-standings { position: absolute; right: 22px; top: 176px; width: 292px; text-align: left;
+    background: rgba(10,24,38,.9); border: 3px solid rgba(255,210,63,.75); border-radius: 14px; padding: 10px 14px; }
+  #podium-standings h3 { font-size: 17px; letter-spacing: 1.6px; color: #ffd23f; margin-bottom: 6px; }
+  #podium-rows { font-family: system-ui, sans-serif; font-weight: 800; font-size: 15.5px; color: #d9ecf4; }
+  #podium-rows .row { display: flex; justify-content: space-between; padding: 2.5px 0; }
+  #podium-rows .row.you { color: #16202c; background: #ffd23f; border-radius: 5px; padding: 2.5px 7px; margin: 0 -7px; }
+  #podium-rows .dot { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 7px; }
+  #podium-champ { margin-top: 8px; padding-top: 7px; border-top: 2px solid rgba(127,232,255,.4);
+    font-family: system-ui, sans-serif; font-weight: 800; font-size: 13px; color: #7fe8ff; line-height: 1.45; }
+  #podium-overlay .cta { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%);
+    margin-top: 0; font-size: 22px; pointer-events: auto; }
 </style>
 </head>
 <body>
 <canvas id="game-canvas"></canvas>
+<div id="cine-vignette"></div>
 
 <div class="hud" id="topbar">
-  <div id="lap-pos">LAP <span id="lap-now">1</span>/3<span class="pos" id="pos-now">P7 / 16</span></div>
+  <div id="lap-pos">LAP <span id="lap-now">1</span>/3<span class="pos" id="pos-now">P9 / 16</span></div>
   <div id="circuit-name">PELLHARBOUR CAUSEWAY<small id="cup-line">LANTERN CUP · RACE 1 OF 4 · WET COBBLE · GRIP 86%</small></div>
-  <div id="gap-readout">LEADER +0.0s<small id="gap-sub">SECOND IS THE FASTEST SEAT</small></div>
+  <div id="gap-readout">LEADER +0.0s<small id="gap-sub">FIRST PLACE TOWS THE PACK</small></div>
 </div>
 
 <div class="hud" id="banner">
-  <div id="banner-head">RIDING THE WAKE · SLING 82%</div>
-  <div id="banner-sub">PASS NOW: NO WAKE · HOLD 2s: +38 KM/H</div>
+  <div id="banner-head">STEALING THE TOW · METER 88% · CHAIN x4</div>
+  <div id="banner-sub">NEXT: GULL BLIND AT 100 — BLIND IN FOG TOO</div>
 </div>
 <div id="flash"></div>
 <div id="blind-vignette"></div>
@@ -143,10 +219,11 @@
   <div id="item-icon">?</div>
   <div id="item-name">PICK UP A BOX</div>
   <div id="item-warn">comeback items read before they hit</div>
-  <div id="roulette"></div>
 </div>
 
 <div class="hud" id="standings"></div>
+<div id="roulette-strip"></div>
+<div id="power-cards"></div>
 
 <div class="hud" id="minimap-card">
   <div class="label" id="minimap-name">CAUSEWAY</div>
@@ -156,28 +233,56 @@
 
 <div class="hud" id="bottombar">
   <div id="wake-block">
-    <div id="wake-label"><span>WAKE SLING</span><span class="pct" id="wake-pct">0%</span></div>
-    <div id="wake-track"><div id="wake-fill"></div><div id="wake-release-mark"></div></div>
-    <div id="chain-chip">WAKESTEAL CHAIN x1 · LEADER CAPPED 117 KM/H</div>
-      <div id="tyre-row"><span>TYRE HEAT</span><div id="tyre-track"><div id="tyre-fill"></div></div><span id="race-clock">TIME 0:00.0 · BEST —</span></div>
+    <div id="wake-label"><span id="tow-label">TOW METER</span><span class="pct" id="wake-pct">0%</span></div>
+    <div id="wake-track"><div id="wake-fill"></div><div id="wake-release-mark"></div><span class="wtick" style="left:25%"><b>25</b></span><span class="wtick" style="left:50%"><b>50</b></span><span class="wtick" style="left:75%"><b>75</b></span><span class="wtick end" style="left:99.6%"><b>100</b></span></div>
+    <div id="tyre-row"><span>TYRE HEAT</span><div id="tyre-track"><div id="tyre-fill"></div></div><span id="race-clock">TIME 0:00.0 · BEST —</span></div>
   </div>
   <div id="drift-chip">DRIFT —<small>SPACE · BREAKS WAKE</small></div>
   <div id="speed-block"><span id="speed">0</span> <small>KM/H</small><div id="gear-line">GEAR 1</div></div>
 </div>
-<div id="strip">WAKESTEAL GP · 16 KARTS · 24 CIRCUITS · 12 COMEBACK ITEMS · 6 CUPS · 3 LAPS</div>
+<div id="strip">6 CUPS · 24 CIRCUITS · 16 KARTS · 12 ITEMS · 4 FLAWED POWERS · 3 LAPS</div>
 
 <div id="countdown-big">3</div>
 
 <div class="overlay" id="menu-overlay">
-  <h1>WAKE<span class="seat">STEAL GP</span></h1>
-  <div class="tagline">STEAL THE LEADER'S WAKE — FIRST PLACE CRAWLS CAPPED AT 117, SECOND TOWS AT +38</div>
-  <div class="sub">Tuck behind a rival and the wake charges your sling. Pass too early and you
-    inherit the leader's capped engine with no tow at all. Hold two seconds, release, and fly past.
-    16 karts, 12 comeback items, a tidal-gate shortcut with no wake inside, and 24 harbour
-    causeways across 6 cups.</div>
+  <h1>TOW<span class="seat">ROPE</span> GP</h1>
+  <div class="tagline">FIRST PLACE TOWS THE WHOLE PACK — STEAL HIS TOW, SPEND IT, CRACK THE GATE</div>
+  <div class="sub">Draft a rival's wake and the TOW METER fills. Spend it on 4 flawed powers —
+    Anchor Drop (slow in corners), Sail Shield (breaks on barnacle), Tide Surge (straights only),
+    Gull Blind (blind in fog too). Any power spent at the tidal gate cracks it open. Championship
+    points reshuffle the board and reverse the next grid. 16 karts, 24 circuits, 6 cups, 12 items.</div>
   <div id="board"></div>
-  <button class="cta" id="start-button">ENTER · RACE THE LANTERN CUP</button>
-  <div class="controls">WASD / ARROWS DRIVE · SPACE DRIFT · SHIFT OR E ITEM · M MUTE · R RESTART</div>
+  <div>
+    <button class="cta" id="start-button">ENTER · RACE THE LANTERN CUP</button>
+    <button class="cta" id="circuits-button" style="background:#2470e0">C · CIRCUIT MENU · 24 TRACKS</button>
+  </div>
+  <div class="controls">WASD DRIVE · SPACE DRIFT · SHIFT/E ITEM · 1-4 POWERS · C CIRCUITS · M MUTE · R RESTART</div>
+</div>
+
+<div class="overlay" id="circuits-overlay">
+  <div id="circuits-panel">
+    <h2>CHOOSE YOUR <span class="seat">CIRCUIT</span></h2>
+    <div id="circuits-sub">6 CUPS · 24 HARBOUR CAUSEWAYS · ARROWS SELECT · ENTER RACE · ESC BACK</div>
+    <div id="circuits-grid"></div>
+    <div id="circuits-foot">
+      <div id="circuits-selected">PELLHARBOUR CAUSEWAY<small>LANTERN CUP · RACE 1 OF 4</small></div>
+      <button class="cta" id="circuits-back">ESC · BACK</button>
+      <button class="cta" id="circuits-race">ENTER · RACE IT</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="podium-overlay">
+  <div id="podium-banner">
+    <div id="podium-title">YOU WIN!</div>
+    <div id="podium-sub">PODIUM · PELLHARBOUR CAUSEWAY</div>
+  </div>
+  <div id="podium-standings">
+    <h3>RACE RESULT · TOP 8</h3>
+    <div id="podium-rows"></div>
+    <div id="podium-champ"></div>
+  </div>
+  <button class="cta" id="podium-button">ENTER · DEBRIEF + REFIT</button>
 </div>
 
 <div class="overlay" id="debrief-overlay">
@@ -197,6 +302,7 @@
 <script src="src/core/circuits.js"></script>
 <script src="src/core/racers.js"></script>
 <script src="src/core/items.js"></script>
+<script src="src/core/powers.js"></script>
 <script src="src/modules/wake-ribbon-charge.js"></script>
 <script src="src/modules/sling-release-window.js"></script>
 <script src="src/modules/leader-engine-cap.js"></script>
@@ -250,16 +356,37 @@
 <script src="src/modules/camera-chase-lean.js"></script>
 <script src="src/modules/standings-strip-order.js"></script>
 <script src="src/modules/wake-ribbon-trail.js"></script>
-<script src="src/modules/banner-decision-priority.js"></script>
-<script src="src/modules/wake-steal-chain.js"></script>
-<script src="src/modules/sling-tiers.js"></script>
-<script src="src/modules/tow-beam-pulse.js"></script>
-<script src="src/modules/wakesteal-chain-multiplier.js"></script>
-<script src="src/modules/leader-cap-ring.js"></script>
+<script src="src/modules/fog-bank-zones.js"></script>
+<script src="src/modules/tow-meter-charge.js"></script>
+<script src="src/modules/tow-meter-decay-leader.js"></script>
+<script src="src/modules/draft-chain-multiplier.js"></script>
+<script src="src/modules/leader-tow-drag.js"></script>
+<script src="src/modules/power-unlock-tiers.js"></script>
+<script src="src/modules/power-cost-ledger.js"></script>
+<script src="src/modules/anchor-drop-power.js"></script>
+<script src="src/modules/sail-shield-power.js"></script>
+<script src="src/modules/tide-surge-power.js"></script>
+<script src="src/modules/gull-blind-power.js"></script>
+<script src="src/modules/power-gate-crack.js"></script>
+<script src="src/modules/gate-crack-countdown.js"></script>
+<script src="src/modules/shortcut-power-economy.js"></script>
+<script src="src/modules/championship-points-16.js"></script>
+<script src="src/modules/championship-standings-order.js"></script>
+<script src="src/modules/championship-grid-reverse.js"></script>
+<script src="src/modules/finish-championship-swing.js"></script>
+<script src="src/modules/board-cup-progress.js"></script>
+<script src="src/modules/power-hud-cards.js"></script>
+<script src="src/modules/meter-spend-forecast.js"></script>
+<script src="src/modules/rival-tow-meter-ai.js"></script>
+<script src="src/modules/wake-steal-ledger.js"></script>
 <script src="src/modules/item-roulette-12.js"></script>
-<script src="src/modules/cup-points-6-cups.js"></script>
-<script src="src/modules/grid-16-stagger.js"></script>
-<script src="src/modules/mirror-circuit-flag.js"></script>
+<script src="src/modules/rocket-twin-warning.js"></script>
+<script src="src/modules/tow-magnet-pull.js"></script>
+<script src="src/modules/crab-claw-pinch.js"></script>
+<script src="src/modules/lantern-flare-clear.js"></script>
+<script src="src/modules/whirlpool-drag.js"></script>
+<script src="src/modules/tailwind-window.js"></script>
+<script src="src/modules/banner-decision-priority.js"></script>
 <script src="src/modules/index.js"></script>
 <script src="src/sim/track-math.js"></script>
 <script src="src/sim/race.js"></script>

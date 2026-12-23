@@ -3,8 +3,8 @@ SS.modules['boost-speed-lines'] = (() => {
 // scale with how far past tow speed the kart is travelling.
 const MODULE = 'boost-speed-lines';
 function speedLineIntensity(speedMs, boosting) {
-  const base = Math.max(0, Math.min(1, (speedMs - 33) / 11));
-  return boosting ? Math.min(1, base + 0.45) : base * 0.85;
+  if (!boosting) return 0;
+  return Math.max(0, Math.min(1, (speedMs - 34) / 12));
 }
 function tick(ctx) {
   ctx.derived.speedLineIntensity = speedLineIntensity(ctx.player.speed, ctx.player.boostT > 0);

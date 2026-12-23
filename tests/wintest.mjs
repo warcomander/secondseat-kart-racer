@@ -1,5 +1,6 @@
-// Wintest: headless Chrome playthrough from file:// — menu, countdown,
-// hold the throttle for 3 laps to the finish, zero console errors.
+// Wintest: headless Chrome playthrough from file:// — menu, circuit
+// menu (pick a track with the arrows), countdown, hold the throttle for
+// 3 laps to the finish, podium ceremony, debrief, zero console errors.
 // Uses the DevTools protocol directly; no dependencies.
 import { spawn } from 'node:child_process';
 import { globSync } from 'node:fs';
@@ -77,9 +78,30 @@ try {
   let state = await evaluate('window.__gameState && window.__gameState()');
   console.log('menu state:', JSON.stringify(state));
   if (!state || state.phase !== 'menu') throw new Error('menu did not load');
+  // Circuit menu: open with C, move one cup right + one circuit down.
+  await key('keyDown', 'c', 'KeyC', 67);
+  await key('keyUp', 'c', 'KeyC', 67);
+  await sleep(800);
+  state = await evaluate('window.__gameState && window.__gameState()');
+  console.log('circuits state:', JSON.stringify(state));
+  if (!state || state.phase !== 'circuits') throw new Error('circuit menu did not open');
+  await key('keyDown', 'ArrowRight', 'ArrowRight', 39);
+  await key('keyUp', 'ArrowRight', 'ArrowRight', 39);
+  await key('keyDown', 'ArrowDown', 'ArrowDown', 40);
+  await key('keyUp', 'ArrowDown', 'ArrowDown', 40);
+  await sleep(500);
+  state = await evaluate('window.__gameState && window.__gameState()');
+  console.log('selected:', state && state.selectedCircuit);
+  if (!state || state.selectedCircuit !== 'Anchorchain Loop') {
+    throw new Error('circuit selection did not move to Anchorchain Loop');
+  }
   await key('keyDown', 'Enter', 'Enter', 13);
   await key('keyUp', 'Enter', 'Enter', 13);
   await sleep(1500);
+  state = await evaluate('window.__gameState && window.__gameState()');
+  if (!state || state.circuit !== 'Anchorchain Loop') {
+    throw new Error('race did not start on the selected circuit');
+  }
   await key('keyDown', 'w', 'KeyW', 87);
   const deadline = Date.now() + 420000;
   let lastLap = 0;
@@ -98,16 +120,26 @@ try {
       await key('keyDown', 'e', 'KeyE', 69);
       await key('keyUp', 'e', 'KeyE', 69);
     }
-    if (state.finished || state.phase === 'debrief') break;
+    if (state.finished || state.phase === 'podium' || state.phase === 'debrief') break;
   }
   await key('keyUp', 'w', 'KeyW', 87);
   console.log('final state:', JSON.stringify(state));
-  if (!state || !(state.finished || state.phase === 'debrief')) {
+  if (!state || !(state.finished || state.phase === 'podium' || state.phase === 'debrief')) {
     throw new Error('race did not finish in time');
   }
-  await sleep(2500);
+  // Podium ceremony, then Enter through to the debrief.
+  await sleep(3000);
+  state = await evaluate('window.__gameState && window.__gameState()');
+  console.log('podium state:', JSON.stringify(state));
+  if (!state || state.phase !== 'podium' || !state.podium || state.podium.length !== 3) {
+    throw new Error('podium ceremony did not show top 3');
+  }
+  await key('keyDown', 'Enter', 'Enter', 13);
+  await key('keyUp', 'Enter', 'Enter', 13);
+  await sleep(1200);
   state = await evaluate('window.__gameState && window.__gameState()');
   console.log('debrief state:', JSON.stringify(state));
+  if (!state || state.phase !== 'debrief') throw new Error('debrief did not open after podium');
 } catch (err) {
   failed = true;
   console.error('WINTEST FAIL:', err.message);

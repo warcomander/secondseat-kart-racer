@@ -5,7 +5,7 @@ const { drawItem, ITEMS } = SS.core.items;
 const MODULE = 'comeback-item-table';
 function itemForPosition(position, rng) { return drawItem(position, rng); }
 function strongestDraw(position) {
-  return position >= 9 ? 'FOG HORN / TIDE' : position >= 5 ? 'GULLS / ANCHOR' : 'SLICK / SAIL';
+  return position >= 12 ? 'ROCKETS / WHIRLPOOL' : position >= 7 ? 'HORN / MAGNET' : position >= 4 ? 'GULLS / ANCHOR' : 'SLICK / SAIL';
 }
 function tick(ctx) {
   ctx.derived.itemDrawHint = strongestDraw(ctx.player.position);

@@ -6,10 +6,10 @@ from PIL import Image
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHOTS = [
-    ("cover", "1-cover-wake-crisis.jpg"),
-    ("grid", "2-grid-and-items.jpg"),
-    ("shortcut", "3-tidal-gate-drift.jpg"),
-    ("debrief", "4-debrief-refit.jpg"),
+    ("start", "1-start-line-hero.jpg"),
+    ("boost", "2-turbo-bubble-boost.jpg"),
+    ("circuits", "3-circuit-menu.jpg"),
+    ("podium", "4-podium-champions.jpg"),
 ]
 candidates = sorted(glob.glob(os.path.expanduser(
     "~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell")))

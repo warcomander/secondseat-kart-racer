@@ -17,28 +17,34 @@ function tex(c, repeat) {
 
 function cobbleTexture() {
   const [c, g] = canvas(256, 256);
-  g.fillStyle = '#2b3542'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#10151f'; g.fillRect(0, 0, 256, 256);
   for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-    const shade = 48 + ((x * 7 + y * 13) % 26);
-    g.fillStyle = `rgb(${shade},${shade + 8},${shade + 18})`;
+    const shade = 30 + ((x * 11 + y * 17) % 30);
+    const warm = (x * 5 + y * 3) % 4 === 0;
+    g.fillStyle = warm ? `rgb(${shade + 22},${shade + 8},${shade})` : `rgb(${shade},${shade + 9},${shade + 24})`;
     const ox = (y % 2) * 16;
     g.beginPath();
-    g.roundRect(((x * 32 + ox) % 256) + 2, y * 32 + 2, 28, 28, 7);
+    g.roundRect(((x * 32 + ox) % 256) + 2, y * 32 + 2, 28, 28, 8);
     g.fill();
-    g.fillStyle = 'rgba(255,190,120,0.10)';
+    // wet sunset sheen on every stone, brighter where the lamp light pools
+    g.fillStyle = 'rgba(255,150,70,0.11)';
     g.fillRect(((x * 32 + ox) % 256) + 4, y * 32 + 4, 24, 5);
+    g.fillStyle = 'rgba(140,220,255,0.13)';
+    g.fillRect(((x * 32 + ox) % 256) + 5, y * 32 + 22, 20, 3);
   }
   return tex(c, true);
 }
 
 function waterTexture() {
   const [c, g] = canvas(256, 256);
-  g.fillStyle = '#0b7d9e'; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 105; i++) {
-    const x = (i * 53) % 256; const y = (i * 97) % 256;
-    const len = 14 + (i % 5) * 7;
-    g.fillStyle = i % 3 ? 'rgba(140,230,240,0.35)' : 'rgba(255,190,130,0.4)';
-    g.fillRect(x, y, len, 3);
+  const deep = g.createLinearGradient(0, 0, 256, 256);
+  deep.addColorStop(0, '#062a44'); deep.addColorStop(0.55, '#07405e'); deep.addColorStop(1, '#0a3550');
+  g.fillStyle = deep; g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 240; i++) {
+    const x = (i * 53 + ((i * i) % 31)) % 256; const y = (i * 97) % 256;
+    const len = 8 + (i % 6) * 8;
+    g.fillStyle = i % 4 === 0 ? 'rgba(255,150,70,0.55)' : i % 4 === 1 ? 'rgba(255,210,120,0.4)' : 'rgba(120,225,245,0.34)';
+    g.fillRect(x, y, len, i % 5 === 0 ? 4 : 2.5);
   }
   return tex(c, true);
 }
@@ -61,14 +67,28 @@ function kerbTexture() {
 
 function wakeTexture() {
   const [c, g] = canvas(128, 128);
-  g.fillStyle = 'rgba(8,160,210,0.82)'; g.fillRect(0, 0, 128, 128);
-  g.fillStyle = 'rgba(255,210,63,0.9)'; g.fillRect(56, 0, 16, 128);
-  g.lineCap = 'round';
-  for (const y of [22, 64, 106]) {
-    g.strokeStyle = 'rgba(190,250,255,0.95)'; g.lineWidth = 13;
-    g.beginPath(); g.moveTo(10, y + 18); g.lineTo(64, y - 14); g.lineTo(118, y + 18); g.stroke();
-    g.strokeStyle = 'rgba(255,210,63,1)'; g.lineWidth = 7;
-    g.beginPath(); g.moveTo(10, y + 18); g.lineTo(64, y - 14); g.lineTo(118, y + 18); g.stroke();
+  // Glowing tow lane: deep cyan wash, fat white chevrons, gold rails so
+  // the wake reads as a lane you steal, not a faint trail.
+  const wash = g.createLinearGradient(0, 0, 128, 0);
+  wash.addColorStop(0, 'rgba(0,70,160,0.42)'); wash.addColorStop(0.5, 'rgba(0,140,205,0.4)'); wash.addColorStop(1, 'rgba(0,70,160,0.42)');
+  g.fillStyle = wash; g.fillRect(0, 0, 128, 128);
+  g.shadowColor = 'rgba(255,210,63,0.95)'; g.shadowBlur = 10;
+  g.fillStyle = 'rgba(255,214,64,1)';
+  g.fillRect(0, 0, 8, 128); g.fillRect(120, 0, 8, 128);
+  g.shadowColor = 'rgba(127,232,255,1)'; g.shadowBlur = 7;
+  g.strokeStyle = 'rgba(240,254,255,1)';
+  g.lineWidth = 15; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const y of [24, 64, 104]) {
+    g.beginPath();
+    g.moveTo(14, y + 18); g.lineTo(64, y - 14); g.lineTo(114, y + 18);
+    g.stroke();
+  }
+  g.strokeStyle = 'rgba(127,232,255,0.9)';
+  g.lineWidth = 6;
+  for (const y of [44, 84, 124]) {
+    g.beginPath();
+    g.moveTo(22, y + 12); g.lineTo(64, y - 10); g.lineTo(106, y + 12);
+    g.stroke();
   }
   return tex(c, true);
 }
@@ -89,8 +109,10 @@ function plateTexture(text, bg, fg) {
   const [c, g] = canvas(256, 64);
   g.fillStyle = bg;
   g.beginPath(); g.roundRect(2, 6, 252, 52, 12); g.fill();
+  g.lineWidth = 4; g.strokeStyle = 'rgba(255,210,63,0.9)'; g.stroke();
   g.fillStyle = fg;
-  g.font = '900 34px system-ui, sans-serif';
+  const fit = Math.min(34, Math.floor(238 / Math.max(1, text.length * 0.64)));
+  g.font = `900 ${fit}px system-ui, sans-serif`;
   g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText(text, 128, 34);
   return tex(c, false);
@@ -111,12 +133,19 @@ function itemBoxTexture() {
 
 function warehouseTexture(base) {
   const [c, g] = canvas(256, 160);
-  g.fillStyle = base; g.fillRect(0, 0, 256, 160);
+  const wall = g.createLinearGradient(0, 0, 0, 160);
+  wall.addColorStop(0, base); wall.addColorStop(1, '#141c2c');
+  g.fillStyle = wall; g.fillRect(0, 0, 256, 160);
+  g.fillStyle = 'rgba(255,170,90,0.28)'; g.fillRect(0, 0, 256, 7); // sunset roofline
   for (let y = 0; y < 3; y++) for (let x = 0; x < 6; x++) {
-    g.fillStyle = (x + y) % 3 ? '#ffd98a' : '#2c4258';
-    g.fillRect(16 + x * 40, 18 + y * 46, 24, 30);
+    const lit = (x * 3 + y * 5) % 4 !== 0;
+    g.fillStyle = '#0c1420'; g.fillRect(13 + x * 40, 15 + y * 44, 29, 35);
+    g.fillStyle = lit ? ((x + y) % 3 ? '#ffca6a' : '#ffe9a8') : '#1d3350';
+    g.fillRect(16 + x * 40, 18 + y * 44, 23, 29);
+    g.fillStyle = 'rgba(20,16,8,0.55)';
+    g.fillRect(26 + x * 40, 18 + y * 44, 3, 29); g.fillRect(16 + x * 40, 31 + y * 44, 23, 3);
   }
-  g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, 138, 256, 22);
+  g.fillStyle = 'rgba(0,0,0,0.4)'; g.fillRect(0, 140, 256, 20);
   return tex(c, false);
 }
 

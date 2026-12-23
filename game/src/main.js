@@ -1,7 +1,9 @@
 (() => {
-// WAKESTEAL GP — boot, state machine, input, chase camera and the frame
-// loop. The leader has no wake to ride, so second place is the fastest seat.
-const { createRace, stepRace } = SS.sim.race;
+// TOWROPE GP — boot, state machine, input, chase camera and the frame
+// loop. First place tows the whole pack: steal the tow, fill the meter,
+// spend 4 flawed powers, crack the tidal gate, top the championship.
+const { createRace, stepRace, usePower } = SS.sim.race;
+const { POWER_IDS } = SS.core.powers;
 const { worldPos } = SS.sim.trackMath;
 const { runModules, MODULE_COUNT } = SS.modulesIndex;
 const { buildKart } = SS.render.kartFactory;
@@ -9,7 +11,9 @@ const { buildTrackMesh, atFraction } = SS.render.trackMesh;
 const { buildEnvironment } = SS.render.environment;
 const { buildEffects } = SS.render.effects;
 const { plateTexture } = SS.render.textures;
-const { initHud, updateHud, renderBoard, showOverlay, showCountdown, flash } = SS.render.hud;
+const { initHud, updateHud, renderBoard, showOverlay, showCountdown, flash, setScreenMode, renderCircuits } = SS.render.hud;
+const { champPoints } = SS.modules['championship-points-16'];
+const { signTexture, roundelTexture } = SS.render.textures;
 const { createAudio } = SS.audio.engineAudio;
 const { CUPS } = SS.core.circuits;
 const { clamp, damp } = SS.core.rng;
@@ -25,15 +29,15 @@ renderer.shadowMap.enabled = !params.get('speed');
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.04;
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xf09a6a, 240, 680);
+scene.fog = new THREE.Fog(0x8a4468, 120, 470); // deep mauve dusk fog, layers the harbour
 const camera = new THREE.PerspectiveCamera(60, 16 / 9, 0.1, 1400);
 
-const hemi = new THREE.HemisphereLight(0xffd9b0, 0x1d4a5e, 0.52);
+const hemi = new THREE.HemisphereLight(0x9a7bc8, 0x0d2f45, 0.46); // violet sky bounce over dark water
 scene.add(hemi);
-const sunLight = new THREE.DirectionalLight(0xffa95e, 1.3);
+const sunLight = new THREE.DirectionalLight(0xff8438, 1.5); // low saturated sunset key
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
 sunLight.shadow.camera.left = -70; sunLight.shadow.camera.right = 70;
@@ -42,7 +46,10 @@ sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 420;
 sunLight.shadow.bias = -0.0006;
 scene.add(sunLight);
 scene.add(sunLight.target);
-scene.add(new THREE.AmbientLight(0xffe0c0, 0.07));
+scene.add(new THREE.AmbientLight(0x604a8a, 0.16));
+const rimLight = new THREE.DirectionalLight(0x53d8ff, 0.55); // cool harbour rim from opposite the sun
+rimLight.position.set(140, 60, 180);
+scene.add(rimLight);
 
 const audio = createAudio();
 initHud();
@@ -53,18 +60,120 @@ let envView = null;
 let effects = null;
 let kartMeshes = [];
 let derived = {};
-let appPhase = 'menu'; // menu | countdown/racing (race.phase) | debrief
+let appPhase = 'menu'; // menu | circuits | countdown/racing (race.phase) | podium | debrief
 let debriefTimer = 0;
-let carried = { points: 10, refit: { sail: 0, tyre: 0, keel: 0 }, boardResults: [], cupPoints: {} };
+let podiumView = null;
+let podiumSlots = []; // [{kart, x, y}] top-3 on the steps
+let circuitSel = { cup: 0, circuit: 0 };
+let carried = { points: 10, refit: { sail: 0, tyre: 0, keel: 0 }, boardResults: [], cupPoints: {}, championship: {} };
 let progress = { cup: 0, circuit: 0 };
 let lastCountdownLabel = '';
 let lastGateLabel = '';
 let menuAngle = 0;
 
+// Podium ceremony set, built on the start straight of every circuit:
+// three stepped blocks with big 1-2-3 plates, a winners' arch, bunting
+// and falling confetti. Hidden until the finish sends us here.
+function buildPodium() {
+  const group = new THREE.Group();
+  const at = worldPos(race.track, 10, 0);
+  group.position.set(at.x, 0, at.z);
+  group.rotation.y = at.heading;
+  const stepDefs = [
+    { place: 2, x: -3.9, h: 1.05, color: 0xb8c4ce, plate: '#b8c4ce' },
+    { place: 1, x: 0, h: 1.65, color: 0xf2c200, plate: '#ffd23f' },
+    { place: 3, x: 3.9, h: 0.68, color: 0xc96a1b, plate: '#e89a4a' },
+  ];
+  const namePlates = {};
+  for (const def of stepDefs) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(3.5, def.h, 3.6),
+      new THREE.MeshStandardMaterial({ color: 0x22344a, roughness: 0.55 }));
+    step.position.set(def.x, def.h / 2, 0);
+    step.castShadow = true; step.receiveShadow = true;
+    group.add(step);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.16, 3.8),
+      new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.35, metalness: 0.35 }));
+    cap.position.set(def.x, def.h + 0.08, 0);
+    cap.castShadow = true;
+    group.add(cap);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.45),
+      new THREE.MeshBasicMaterial({ map: roundelTexture(def.place, def.plate), transparent: true }));
+    plate.position.set(def.x, def.h / 2 + 0.05, 1.82);
+    group.add(plate);
+    const name = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: plateTexture('—', 'rgba(10,24,38,0.9)', '#ffffff'), transparent: true, depthWrite: false }));
+    name.scale.set(3.4, 0.85, 1);
+    name.position.set(def.x, def.h + 3.6, 0);
+    group.add(name);
+    namePlates[def.place] = name;
+  }
+  // Winners' arch + bunting behind the steps
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x22344a, roughness: 0.6 });
+  for (const side of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.38, 8.6, 10), postMat);
+    post.position.set(side * 6.4, 4.3, -2.7);
+    post.castShadow = true;
+    group.add(post);
+  }
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(13.6, 1.6, 0.7),
+    new THREE.MeshStandardMaterial({
+      map: signTexture(['TOWROPE GP', 'PODIUM · FIRST PLACE TOWED THE PACK'], '#7a1a10', '#ffffff', '#ffd23f'),
+      roughness: 0.55 }));
+  beam.position.set(0, 8.4, -2.7);
+  group.add(beam);
+  const flagColors = [0xe63b2e, 0xffd23f, 0x12b5a5, 0x2470e0, 0xe94fa2, 0xf28c13];
+  for (let i = 0; i < 17; i++) {
+    const t = i / 16;
+    const flag = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.85, 3),
+      new THREE.MeshBasicMaterial({ color: flagColors[i % flagColors.length], side: THREE.DoubleSide }));
+    flag.rotation.x = Math.PI;
+    flag.position.set(-6.1 + t * 12.2, 7.35 - Math.sin(t * Math.PI) * 0.85, -2.55);
+    group.add(flag);
+  }
+  // Confetti: instanced paper, positions a pure function of time so the
+  // ceremony (and its screenshot) is deterministic.
+  const COUNT = 280;
+  const confetti = new THREE.InstancedMesh(
+    new THREE.PlaneGeometry(0.17, 0.27),
+    new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), COUNT);
+  const seeds = [];
+  let s = 424243;
+  const rand = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
+  const color = new THREE.Color();
+  for (let i = 0; i < COUNT; i++) {
+    seeds.push({
+      x: (rand() - 0.5) * 17, y: rand() * 11, z: -3.5 + rand() * 8,
+      fall: 1.1 + rand() * 1.3, sway: rand() * Math.PI * 2, spin: 1 + rand() * 3,
+    });
+    confetti.setColorAt(i, color.setHex(flagColors[i % flagColors.length]));
+  }
+  confetti.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(confetti);
+  group.visible = false;
+  scene.add(group);
+  return { group, namePlates, confetti, seeds, at };
+}
+
+const confettiDummy = new THREE.Object3D();
+function updateConfetti(time) {
+  if (!podiumView || !podiumView.group.visible) return;
+  podiumView.seeds.forEach((seed, i) => {
+    const y = 11 - ((seed.y + time * seed.fall) % 11);
+    confettiDummy.position.set(
+      seed.x + Math.sin(time * 1.7 + seed.sway) * 0.55, y, seed.z);
+    confettiDummy.rotation.set(time * seed.spin + seed.sway, seed.sway, time * seed.spin * 0.7);
+    confettiDummy.updateMatrix();
+    podiumView.confetti.setMatrixAt(i, confettiDummy.matrix);
+  });
+  podiumView.confetti.instanceMatrix.needsUpdate = true;
+}
+
 function buildRaceViews() {
   if (trackView) scene.remove(trackView.group);
   if (envView) scene.remove(envView.group);
   if (effects) scene.remove(effects.group);
+  if (podiumView) scene.remove(podiumView.group);
+  podiumSlots = [];
   for (const m of kartMeshes) scene.remove(m);
   trackView = buildTrackMesh(race);
   envView = buildEnvironment(race);
@@ -78,6 +187,7 @@ function buildRaceViews() {
     scene.add(mesh);
     return mesh;
   });
+  podiumView = buildPodium();
   lastGateLabel = '';
 }
 
@@ -93,11 +203,90 @@ function startRace() {
   race.phase = 'countdown';
   race.countdownT = 3.2;
   appPhase = 'race';
+  podiumSlots = [];
+  if (podiumView) podiumView.group.visible = false;
+  if (effects) effects.group.visible = true;
+  for (const m of kartMeshes) m.visible = true;
   showOverlay(null);
+  setScreenMode('race');
+}
+
+// Circuit menu: browse all 6 cups / 24 circuits over the living harbour,
+// race any of them. Selection moves with arrows or clicks.
+function openCircuits() {
+  appPhase = 'circuits';
+  circuitSel = { ...progress };
+  renderCircuits(circuitSel, carried.boardResults, progress.cup * 4 + progress.circuit, selectCircuit);
+  showOverlay('circuits');
+  setScreenMode('circuits');
+}
+function selectCircuit(cup, circuit) {
+  circuitSel = { cup, circuit };
+  renderCircuits(circuitSel, carried.boardResults, progress.cup * 4 + progress.circuit, selectCircuit);
+  audio.event('item-pickup');
+}
+function closeCircuits() {
+  appPhase = 'menu';
+  showOverlay('menu');
+  setScreenMode('menu');
+}
+
+// Podium ceremony: the top 3 karts on the steps under the arch, confetti
+// falling, race result + championship readouts beside them.
+function showPodium() {
+  appPhase = 'podium';
+  const order = [...race.karts].sort((a, b) =>
+    (a.finishOrder || 99) - (b.finishOrder || 99) || b.prog - a.prog);
+  const stepX = { 1: 0, 2: -3.9, 3: 3.9 };
+  const stepY = { 1: 1.81, 2: 1.21, 3: 0.84 };
+  podiumSlots = order.slice(0, 3).map((kart, i) => ({ kart, x: stepX[i + 1], y: stepY[i + 1] }));
+  if (podiumView) {
+    podiumView.group.visible = true;
+    podiumSlots.forEach((slot, i) => {
+      const plate = podiumView.namePlates[i + 1];
+      plate.material.map = plateTexture(
+        slot.kart.isPlayer ? 'YOU' : slot.kart.name, 'rgba(10,24,38,0.9)', slot.kart.isPlayer ? '#ffd23f' : '#ffffff');
+      plate.material.needsUpdate = true;
+    });
+  }
+  race.karts.forEach((kart, i) => {
+    kartMeshes[i].visible = podiumSlots.some((slot) => slot.kart === kart);
+  });
+  if (effects) effects.group.visible = false; // no wake ribbons/name plates on the steps
+  const winner = order[0];
+  const p = race.player;
+  document.getElementById('podium-title').textContent = winner.isPlayer
+    ? 'YOU WIN THE RACE!'
+    : `${winner.name} WINS · YOU P${p.position}`;
+  document.getElementById('podium-sub').textContent =
+    `PODIUM · ${race.circuit.name.toUpperCase()} · ${CUPS[race.cupIndex].name} RACE ${race.circuitIndex + 1} OF 4`;
+  const css = (hex) => '#' + hex.toString(16).padStart(6, '0');
+  document.getElementById('podium-rows').innerHTML = order.slice(0, 8).map((kart, i) => {
+    const gap = i === 0 ? 'WINNER'
+      : kart.finishTime && winner.finishTime
+        ? `+${(kart.finishTime - winner.finishTime).toFixed(1)}s`
+        : `+${Math.max(0, (winner.prog - kart.prog) / 30).toFixed(1)}s`;
+    return `<div class="row${kart.isPlayer ? ' you' : ''}"><span>${i + 1} ` +
+      `<span class="dot" style="background:${css(kart.color)}"></span>${kart.name}</span>` +
+      `<span>${gap} · +${champPoints(i + 1)} PTS</span></div>`;
+  }).join('');
+  const champ = derived.championship || [];
+  document.getElementById('podium-champ').innerHTML =
+    `CHAMPIONSHIP · 24 CIRCUITS · 6 CUPS<br>` +
+    champ.slice(0, 3).map((r) => `${r.place}. ${r.name}${r.isPlayer ? ' (YOU)' : ''} — ${r.points} pts`).join('<br>') +
+    `<br>Board reshuffles, next grid reverses.`;
+  showOverlay('podium');
+  setScreenMode('podium');
+  audio.event('go');
 }
 
 function finishToDebrief() {
   appPhase = 'debrief';
+  podiumSlots = [];
+  if (podiumView) podiumView.group.visible = false;
+  if (effects) effects.group.visible = true;
+  for (const m of kartMeshes) m.visible = true;
+  setScreenMode('debrief');
   const p = race.player;
   const grade = derived.grade || 'C';
   carried.points = race.points + (derived.pointsEarned || 0);
@@ -106,17 +295,19 @@ function finishToDebrief() {
   carried.boardResults[race.cupIndex * 4 + race.circuitIndex] = { position: p.position, grade };
   carried.cupPoints = race.cupPoints;
   carried.cupPoints[p.name] = (carried.cupPoints[p.name] || 0) + (derived.cupPointsNow || 0);
+  carried.championship = { ...race.championship };
   document.getElementById('debrief-title').textContent =
-    `P${p.position} OF 16 · ${race.circuit.name.toUpperCase()}`;
+    `P${p.position} OF 16 · ${race.circuit.name.toUpperCase()} · CHAMP P${derived.champPlace || 16}`;
   document.getElementById('debrief-grade').textContent =
     `GRADE ${grade} · +${derived.pointsEarned || 0} REFIT POINTS · BANK ${carried.points}`;
   const order = derived.order || race.karts;
+  const champ = derived.championship || [];
   document.getElementById('debrief-rows').innerHTML =
-    order.slice(0, 6).map((k, i) =>
-      `<div>${i + 1}. ${k.name}${k.isPlayer ? ' (YOU)' : ''} — sling releases ${k.slingReleases}, items ${k.itemsUsed}</div>`).join('') +
-    `<div style="margin-top:6px;color:#ffd23f">Wake lesson: ${p.slingReleases >= 3
-      ? 'you spent the tow, not your patience.'
-      : 'hold the wake two seconds longer before passing.'}</div>`;
+    `<div style="color:#7fe8ff">CHAMPIONSHIP · 24 CIRCUITS · 6 CUPS — BOARD RESHUFFLED, NEXT GRID REVERSED</div>` +
+    champ.slice(0, 6).map((r) =>
+      `<div>${r.place}. ${r.name}${r.isPlayer ? ' (YOU)' : ''} — ${r.points} pts${r.gap ? ' · -' + r.gap : ' · LEADER'}</div>`).join('') +
+    `<div style="margin-top:6px;color:#ffd23f">Tow lesson: ${derived.towLesson || 'draft, spend, crack the gate.'} ` +
+    `(${derived.towStolen || 0} tow stolen, ${p.powersUsed} powers spent, ${race.gateCracks} gate cracks)</div>`;
   renderBoard(document.getElementById('board-debrief'), race, derived,
     race.cupIndex * 4 + race.circuitIndex);
   renderRefitButtons();
@@ -155,6 +346,7 @@ function nextRace() {
   if (cup > 5) {
     cup = 0; circuit = 0;
     carried.boardResults = [];
+    carried.championship = {};
     carried.points = 10;
     carried.refit = { sail: 0, tyre: 0, keel: 0 };
   }
@@ -165,6 +357,7 @@ function nextRace() {
 // Input
 const keys = new Set();
 let itemQueued = false;
+let powerQueued = null;
 window.addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
@@ -172,15 +365,32 @@ window.addEventListener('keydown', (e) => {
   keys.add(k);
   audio.unlock();
   if (k === 'shift' || k === 'e') itemQueued = true;
-  if (k === 'm') flash(audio.toggleMute() ? 'MUTED' : 'SOUND ON', 1);
+  if (['1', '2', '3', '4'].includes(k)) powerQueued = POWER_IDS[Number(k) - 1];
+  if (k === 'm' && appPhase === 'race') flash(audio.toggleMute() ? 'MUTED' : 'SOUND ON', 1);
   if (k === 'r' && appPhase === 'race') { newRace(progress.cup, progress.circuit); startRace(); }
+  if (k === 'c' && appPhase === 'menu') openCircuits();
+  if (appPhase === 'circuits') {
+    if (k === 'escape') closeCircuits();
+    else if (k === 'arrowleft' || k === 'a') selectCircuit((circuitSel.cup + 5) % 6, circuitSel.circuit);
+    else if (k === 'arrowright' || k === 'd') selectCircuit((circuitSel.cup + 1) % 6, circuitSel.circuit);
+    else if (k === 'arrowup' || k === 'w') selectCircuit(circuitSel.cup, (circuitSel.circuit + 3) % 4);
+    else if (k === 'arrowdown' || k === 's') selectCircuit(circuitSel.cup, (circuitSel.circuit + 1) % 4);
+  }
   if (k === 'enter') {
     if (appPhase === 'menu') startRace();
+    else if (appPhase === 'circuits') { newRace(circuitSel.cup, circuitSel.circuit); startRace(); }
+    else if (appPhase === 'podium') finishToDebrief();
     else if (appPhase === 'debrief') nextRace();
   }
 });
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 document.getElementById('start-button').addEventListener('click', () => { if (appPhase === 'menu') startRace(); });
+document.getElementById('circuits-button').addEventListener('click', () => { if (appPhase === 'menu') openCircuits(); });
+document.getElementById('circuits-back').addEventListener('click', () => { if (appPhase === 'circuits') closeCircuits(); });
+document.getElementById('circuits-race').addEventListener('click', () => {
+  if (appPhase === 'circuits') { newRace(circuitSel.cup, circuitSel.circuit); startRace(); }
+});
+document.getElementById('podium-button').addEventListener('click', () => { if (appPhase === 'podium') finishToDebrief(); });
 document.getElementById('next-button').addEventListener('click', () => { if (appPhase === 'debrief') nextRace(); });
 canvas.addEventListener('pointerdown', () => audio.unlock());
 
@@ -198,8 +408,10 @@ function playerInput() {
     steer,
     drift: keys.has(' '),
     useItem: itemQueued,
+    usePower: powerQueued,
   };
   itemQueued = false;
+  powerQueued = null;
   return input;
 }
 
@@ -208,6 +420,9 @@ function drainEvents() {
     if (ev.kart && ev.kart.isPlayer) {
       audio.event(ev.type);
       if (ev.type === 'sling') flash(`SLING RELEASED +${Math.round(ev.charge * 0.38)} KM/H`, 1.5);
+      else if (ev.type === 'power') flash(`POWER SPENT: ${ev.power.toUpperCase()}`, 1.3);
+      else if (ev.type === 'gate-crack') flash('POWER CRACKED THE TIDAL GATE OPEN', 1.8);
+      else if (ev.type === 'sail-torn') flash('BARNACLE TORE THE SAIL SHIELD OFF', 1.5);
       else if (ev.type === 'item-pickup') flash('ITEM READY — SHIFT / E', 1.3);
       else if (ev.type === 'lap') flash(ev.lap >= 3 ? 'FINAL LAP' : `LAP ${ev.lap} OF 3`, 1.5);
       else if (ev.type === 'spin') flash('SPUN EXACTLY ONCE', 1.4);
@@ -227,6 +442,21 @@ function drainEvents() {
 function syncKartMeshes(dt, time) {
   race.karts.forEach((kart, i) => {
     const mesh = kartMeshes[i];
+    const slot = podiumSlots.find((s) => s.kart === kart);
+    if (slot && podiumView) {
+      // On the steps: park the kart facing the crowd, gentle idle bounce.
+      const at = podiumView.at;
+      const bounce = Math.abs(Math.sin(time * 2.6 + slot.x)) * 0.07;
+      // Podium group local +X maps to -normal in world space.
+      mesh.position.set(
+        at.x - at.nx * slot.x + at.tx * 0.1, slot.y + bounce,
+        at.z - at.nz * slot.x + at.tz * 0.1);
+      mesh.rotation.set(0, at.heading, 0);
+      mesh.userData.bubble.visible = false;
+      for (const flame of mesh.userData.flames) flame.visible = false;
+      mesh.userData.shield.visible = false;
+      return;
+    }
     const wp = worldPos(race.track, kart.prog, kart.lat);
     const bob = Math.sin(time * 17 + i * 2.1) * 0.02 * Math.min(1, kart.speed / 20);
     mesh.position.set(wp.x, bob, wp.z);
@@ -243,6 +473,28 @@ function syncKartMeshes(dt, time) {
       if (boosting) flame.scale.set(1, 1, 0.85 + Math.sin(time * 42 + i) * 0.3);
     }
     mesh.userData.shield.visible = kart.shield;
+    // Turbo bubble wraps any boosting kart; rings spin, inner bubbles
+    // rise, streaks stream backwards past the shell.
+    const bubble = mesh.userData.bubble;
+    bubble.visible = boosting;
+    if (boosting) {
+      const parts = mesh.userData.bubbleParts;
+      const pulse = 1 + Math.sin(time * 9 + i * 1.7) * 0.035;
+      bubble.scale.set(pulse, pulse, 1 + Math.sin(time * 7 + i) * 0.05);
+      parts.rim.rotation.y = Math.sin(time * 2.4 + i) * 0.16;
+      parts.rim2.rotation.y = Math.cos(time * 2.0 + i) * 0.16;
+      for (const b of parts.innerBubbles) {
+        const base = b.userData.base;
+        b.position.y = 0.2 + ((base.y + time * base.rise) % 2.0);
+        b.position.x = base.x + Math.sin(time * 2.2 + base.phase) * 0.14;
+      }
+      for (const streak of parts.streaks) {
+        const base = streak.userData.base;
+        streak.position.z = -1.2 - ((time * 16 + base.phase * 3) % 4.6);
+        streak.position.x = base.x;
+        streak.position.y = base.y;
+      }
+    }
   });
 }
 
@@ -278,7 +530,7 @@ function syncWorld(dt, time) {
   envView.waterTex.offset.set(time * 0.008, time * 0.005);
   envView.beamPivot.rotation.y = derived.beamAngle || 0;
   const ferryP = derived.ferryProgress || 0;
-  envView.ferry.position.set(-260 + ferryP * 520, -0.4, -185); envView.ferry.scale.setScalar(1.45);
+  envView.ferry.position.set(-300 + ferryP * 600, -0.4, -265);
   envView.ferry.rotation.y = Math.PI / 2;
   for (const gull of envView.gulls) {
     const u = gull.userData;
@@ -299,7 +551,7 @@ const camLook = new THREE.Vector3();
 function updateCamera(dt, time) {
   const p = race.player;
   const wp = worldPos(race.track, p.prog, p.lat);
-  if (appPhase === 'menu') {
+  if (appPhase === 'menu' || appPhase === 'circuits') {
     menuAngle += dt * 0.07;
     const start = atFraction(race.track, 0.995, 0, 0);
     camera.position.set(
@@ -309,6 +561,15 @@ function updateCamera(dt, time) {
     camera.lookAt(start.pos.x, 2.2, start.pos.z);
     return;
   }
+  if (appPhase === 'podium' && podiumView) {
+    const at = podiumView.at;
+    const sway = Math.sin(time * 0.35) * 1.6;
+    camera.position.set(
+      at.x + at.tx * 19 - at.nx * (3.1 + sway), 6.1,
+      at.z + at.tz * 19 - at.nz * (3.1 + sway));
+    camera.lookAt(at.x - at.nx * 0.7, 2.5, at.z - at.nz * 0.7);
+    return;
+  }
   if (appPhase === 'debrief') {
     const ang = time * 0.16;
     camera.position.set(wp.x + Math.cos(ang) * 17, 7.5, wp.z + Math.sin(ang) * 17);
@@ -316,17 +577,17 @@ function updateCamera(dt, time) {
     return;
   }
   if (race.phase === 'countdown') {
-    const back = 15.5;
+    const back = 9.5;
     const target = new THREE.Vector3(
-      wp.x - wp.tx * back + wp.nx * 6.5, 6.4, wp.z - wp.tz * back + wp.nz * 6.5);
+      wp.x - wp.tx * back + wp.nx * 5.2, 4.2, wp.z - wp.tz * back + wp.nz * 5.2);
     camPos.lerp(target, 1 - Math.exp(-3.2 * dt));
     camera.position.copy(camPos);
     camLook.set(wp.x + wp.tx * 16, 1.7, wp.z + wp.tz * 16);
     camera.lookAt(camLook);
     return;
   }
-  const dist = derived.chaseDistance ? Math.min(9.4, derived.chaseDistance - 2.1) : 7.1;
-  const height = 3.05 + Math.max(0, p.speed - 34) * 0.03;
+  const dist = derived.chaseDistance ? Math.min(8.2, derived.chaseDistance - 3.0) : 6.1;
+  const height = 2.7 + Math.max(0, p.speed - 34) * 0.03;
   const target = new THREE.Vector3(
     wp.x - wp.tx * dist + wp.nx * (p.lat * 1.1 - p.steer * 0.7),
     height,
@@ -348,79 +609,96 @@ window.addEventListener('resize', resize);
 resize();
 
 // ---- Screenshot staging: real game states, posed through the simulator ----
+// The four entry shots bos ordered: start line hero, turbo bubble boost,
+// circuit menu, podium 1-2-3. Each is a state a player can actually reach.
 function stageShot(shot) {
   const L = race.trackLength;
   const p = race.player;
   const setKart = (kart, prog, lat, speed) => {
     kart.prog = prog; kart.lat = lat; kart.speed = speed;
   };
-  if (shot === 'cover') {
+  if (shot === 'start') {
+    // GO launch, 3.2s in: hero P9 huge in the foreground crossing under
+    // the gantry, the whole pack bunched tight ahead on tow ropes.
+    appPhase = 'race';
+    race.phase = 'racing';
+    race.time = 3.2; race.raceTime = 3.2;
+    // Grid order by slot: player P9, rivals fill P1-P8 and P10-P16.
+    const orderIdx = [1, 2, 3, 4, 5, 6, 7, 8, 0, 9, 10, 11, 12, 13, 14, 15];
+    orderIdx.forEach((kartIdx, slot) => {
+      const place = slot + 1;
+      const prog = -6 + (9 - place) * 4.6;
+      const lat = (place % 2 === 1 ? -0.36 : 0.36) + (place === 9 ? 0.1 : 0);
+      setKart(race.karts[kartIdx], prog, lat, place === 9 ? 18.5 : 19.5 - Math.abs(9 - place) * 0.22);
+      race.karts[kartIdx].towMeter = 0;
+    });
+    race.championship = { MARLOWE: 86, YOU: 79, VESS: 74, ORIN: 68, TILDA: 61, BRAM: 55 };
+    p.towMeter = 0; p.item = null;
+    setScreenMode('race');
+  } else if (shot === 'boost') {
+    // Lap 2, tide-surge turbo bubble lit at 162 km/h, rope taut to P2,
+    // capped leader big ahead with the pack tight behind.
     appPhase = 'race';
     race.phase = 'racing';
     race.time = 64; race.raceTime = 64;
-    const base = L + L * 0.262; // lap 2, item row just ahead
-    setKart(race.karts[1], base + 6.2, -0.02, 32.5); // leader, capped, big in frame
-    setKart(p, base, -0.55, 47.0); // sling released, passing the leader
-    p.sling = 82; p.item = 'tide'; p.wasRiding = true; p.slingReleases = 5;
-    p.boostT = 1.6; p.boostKind = 'sling';
+    const base = L + L * 0.07;
+    setKart(race.karts[1], base + 9.8, 0.3, 32.5); // leader, capped 117, towing
+    setKart(race.karts[2], base + 5.2, 0.02, 33.5); // P2 being closed down
+    setKart(p, base, -0.3, 45); // 162 km/h in the bubble
+    p.boostT = 1.9; p.boostKind = 'tide';
+    p.sling = 58; p.item = 'magnet'; p.wasRiding = true;
+    p.towMeter = 64; p.draftChain = 3; p.rideSeconds = 4.1; p.towStolen = 141;
     p.bestLap = 41.2;
-    const behind = [[2, -3.4, 0.72], [3, -4.8, -0.95], [4, -6.4, 0.5], [5, -8.2, -0.7],
-      [6, -10.5, 0.9], [7, -13, -0.4], [8, -16, 0.35], [9, -20, -0.8], [10, -25, 0.6],
-      [11, -31, -0.3], [12, -38, 0.45], [13, -46, -0.6], [14, -55, 0.2], [15, -65, -0.45]];
-    for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 33);
-    race.karts[1].sling = 0;
-  } else if (shot === 'grid') {
-    appPhase = 'race';
-    race.phase = 'racing';
-    race.time = 4.6; race.raceTime = 1.4;
-    for (const k of race.karts) { k.prog += 30; k.speed = 26 + (16 - k.position) * 0.55; }
-    p.speed = 30; p.sling = 18; p.item = 'rocket';
-  } else if (shot === 'shortcut') {
-    appPhase = 'race';
-    race.phase = 'racing';
-    race.time = 12.4; // gate closes in ~2.6s
-    race.raceTime = 96;
-    const base = L * 2 + L * 0.582; // lap 3, drifting into the gate fork
-    setKart(race.karts[1], base + 34, -0.2, 32.5);
-    setKart(race.karts[2], base + 19, 0.05, 30);
-    setKart(race.karts[3], base + 8.5, -0.34, 24);
-    race.karts[3].blindT = 1.6; // gull flock on the kart ahead
-    setKart(p, base, 0.74, 38.5);
-    p.drifting = true; p.driftT = 1.75; p.driftDir = -1; p.steer = -0.85;
-    p.headingOffset = -0.52; p.sling = 34; p.item = 'horn';
-    const behind = [[4, -6.5, -0.85], [5, -11, 0.75], [6, -17, -0.35], [7, -25, 0.55],
-      [8, -35, -0.6], [9, -47, 0.3], [10, -61, -0.45], [11, -77, 0.15], [12, -94, -0.5],
-      [13, -112, 0.4], [14, -131, -0.25], [15, -151, 0.55]];
-    for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 32);
-  } else if (shot === 'debrief') {
-    appPhase = 'race';
+    const behind = [[3, -3.9, -0.82], [4, -7.6, 0.62], [5, -13.5, -0.35], [6, -19, 0.42],
+      [7, -26, -0.55], [8, -34, 0.2], [9, -44, -0.4], [10, -55, 0.36], [11, -67, -0.15],
+      [12, -80, 0.45], [13, -94, -0.38], [14, -109, 0.1], [15, -125, -0.3]];
+    for (const [i, d, lat] of behind) { setKart(race.karts[i], base + d, lat, 33); race.karts[i].towMeter = 18 + i * 3; }
+    race.karts[1].towMeter = 12;
+    race.championship = { MARLOWE: 86, YOU: 79, VESS: 74, ORIN: 68, TILDA: 61, BRAM: 55 };
+    setScreenMode('race');
+  } else if (shot === 'circuits') {
+    // The real circuit menu over the living harbour, mid-championship:
+    // Lantern Cup done, selection lit on the Towrope Cup opener.
+    race.phase = 'menu';
+    race.time = 26;
+    menuAngle = 2.35;
+    carried.boardResults = [
+      { position: 2, grade: 'A' }, { position: 4, grade: 'B' }, { position: 1, grade: 'S' }, { position: 3, grade: 'A' },
+      { position: 5, grade: 'B' }, null, null, null,
+      null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null];
+    progress = { cup: 1, circuit: 1 };
+    openCircuits();
+    selectCircuit(3, 0);
+  } else if (shot === 'podium') {
+    // Player wins the opener; Marlowe P2, Vess P3, ceremony on the steps.
     race.phase = 'finished';
     race.time = 150; race.raceTime = 148;
-    const base = L * 3 + 26;
-    setKart(race.karts[1], base + 9, 0.1, 18);
-    setKart(p, base, -0.15, 16);
-    p.finished = true; p.finishOrder = 2; p.slingReleases = 5; p.itemsUsed = 3;
-    race.karts[1].finished = true; race.karts[1].finishOrder = 1;
-    race.finishCount = 2;
-    const behind = [[2, -42, 0.4], [3, -58, -0.35], [4, -75, 0.15], [5, -93, -0.5],
-      [6, -112, 0.45], [7, -132, -0.1], [8, -153, 0.3], [9, -175, -0.42], [10, -198, 0.05],
-      [11, -222, -0.3], [12, -248, 0.35], [13, -275, -0.2], [14, -303, 0.5], [15, -332, -0.4]];
+    const base = L * 3 + 30;
+    setKart(p, base, 0, 0);
+    setKart(race.karts[1], base - 14, 0.2, 0);
+    setKart(race.karts[2], base - 27, -0.2, 0);
+    p.finished = true; p.finishOrder = 1; p.finishTime = 148.2;
+    p.slingReleases = 5; p.itemsUsed = 3; p.powersUsed = 4;
+    p.towStolen = 213; p.towMeter = 41; p.champBanked = true;
+    race.karts[1].finished = true; race.karts[1].finishOrder = 2; race.karts[1].finishTime = 149.6;
+    race.karts[2].finished = true; race.karts[2].finishOrder = 3; race.karts[2].finishTime = 151.1;
+    race.finishCount = 3; race.gateCracks = 2;
+    const behind = [[3, -108, 0.4], [4, -128, -0.35], [5, -149, 0.15], [6, -171, -0.5],
+      [7, -194, 0.45], [8, -218, -0.1], [9, -243, 0.3], [10, -269, -0.42], [11, -296, 0.05],
+      [12, -324, -0.3], [13, -353, 0.38], [14, -383, -0.16], [15, -414, 0.28]];
     for (const [i, d, lat] of behind) setKart(race.karts[i], base + d, lat, 27);
-    carried.boardResults = [
-      { position: 2, grade: 'A' }, { position: 1, grade: 'S' }, { position: 3, grade: 'A' }, { position: 2, grade: 'A' },
-      { position: 4, grade: 'B' }, { position: 2, grade: 'A' }, { position: 1, grade: 'S' }, { position: 3, grade: 'A' },
-      { position: 2, grade: 'A' }, null, null, null,
-      null, null, null, null, null, null, null, null, null, null, null, null];
-    race.boardResults = carried.boardResults;
-    carried.points = 26;
-    race.points = 26;
+    race.championship = { YOU: 104, MARLOWE: 99, VESS: 90, ORIN: 81, TILDA: 72, BRAM: 64,
+      SORREL: 57, KESTREL: 49, MIRA: 42, DOCK: 36, LUMEN: 30, PIKE: 25, HARROW: 19,
+      JUNIPER: 14, COBALT: 9, WREN: 5 };
   }
   stepRace(race, { throttle: 1, brake: 0, steer: 0, drift: false, useItem: false }, 1 / 600);
-  if (shot === 'cover') { p.sling = 82; p.item = 'tide'; p.speed = 47.0; p.boostT = 1.6; p.boostKind = 'sling'; p.lat = -0.55; }
-  if (shot === 'shortcut') {
-    p.drifting = true; p.driftT = 1.75; p.driftDir = -1; p.steer = -0.85;
-    p.headingOffset = -0.52; p.sling = 34; p.item = 'horn'; p.boostT = 1.4; p.boostKind = 'drift'; p.speed = 38.5;
-    race.karts[3].blindT = 1.6;
+  if (shot === 'boost') {
+    p.boostT = 1.9; p.boostKind = 'tide'; p.speed = 45;
+    p.sling = 58; p.item = 'magnet'; p.towMeter = 64; p.draftChain = 3;
+  }
+  if (shot === 'podium') {
+    p.speed = 0; race.karts[1].speed = 0; race.karts[2].speed = 0;
   }
   // Prefill wake-ribbon history so trails read at full length in the still.
   derived = runModules({ race, player: p, dt: 0, derived: {}, fired: new Set() });
@@ -430,14 +708,12 @@ function stageShot(shot) {
     effects.update(race, derived, race.time, 1 / 30);
   }
   race.karts.forEach((k, i) => { k.prog = saved[i]; });
-  derived = runModules({ race, player: p, dt: 0, derived: {}, fired: new Set() });
-  if (shot === 'cover') { p.sling = 82; derived = runModules({ race, player: p, dt: 0, derived: {}, fired: new Set() }); }
-  for (let i = 0; i < 8; i++) effects.update(race, derived, race.time + i * 0.04, 1 / 30);
-  if (shot === 'shortcut') {
-    for (let i = 0; i < 26; i++) effects.update(race, derived, race.time + i * 0.03, 1 / 30);
+  effects.update(race, derived, race.time, 1 / 30);
+  if (shot === 'boost') {
+    for (let i = 0; i < 10; i++) effects.update(race, derived, race.time + i * 0.03, 1 / 30);
   }
-  if (shot === 'debrief') finishToDebrief();
-  showOverlay(shot === 'debrief' ? 'debrief' : null);
+  if (shot === 'podium') showPodium();
+  else if (shot !== 'circuits') showOverlay(null);
 }
 
 // Boot
@@ -450,6 +726,7 @@ if (SHOT) {
   derived = runModules({ race, player: race.player, dt: 0, derived: {}, fired: new Set() });
   renderBoard(document.getElementById('board'), race, derived, 0);
   showOverlay('menu');
+  setScreenMode('menu');
   document.getElementById('start-button').textContent =
     `ENTER · RACE THE ${CUPS[0].name}`;
 }
@@ -466,6 +743,12 @@ window.__gameState = () => ({
   cup: CUPS[race.cupIndex].name,
   modules: MODULE_COUNT,
   karts: race.karts.length,
+  towMeter: Math.round(race.player.towMeter || 0),
+  powersUsed: race.player.powersUsed || 0,
+  gateCracks: race.gateCracks || 0,
+  boosting: race.player.boostT > 0,
+  selectedCircuit: CUPS[circuitSel.cup].circuits[circuitSel.circuit].name,
+  podium: podiumSlots.map((s) => s.kart.name),
 });
 window.__gameDebug = { start: startRace, next: nextRace };
 
@@ -493,9 +776,9 @@ function frame(now) {
       drainEvents();
       if (race.phase === 'finished') {
         debriefTimer += dt;
-        if (debriefTimer > 1.25) { debriefTimer = 0; finishToDebrief(); }
+        if (debriefTimer > 1.25) { debriefTimer = 0; showPodium(); }
       }
-    } else if (appPhase === 'menu' || appPhase === 'debrief') {
+    } else if (appPhase === 'menu' || appPhase === 'circuits' || appPhase === 'podium' || appPhase === 'debrief') {
       race.time += dt;
       for (const kart of race.karts) kart.wheelSpin += dt;
     }
@@ -503,8 +786,8 @@ function frame(now) {
 
   const ctx = { race, player: race.player, dt, derived: {}, fired: new Set() };
   derived = runModules(ctx);
-  if (SHOT === 'cover') { derived.lap = 2; }
   updateHud(race, derived);
+  updateConfetti(time);
 
   if (race.phase === 'countdown' && appPhase === 'race') {
     const label = derived.lights ? derived.lights.label : '';
@@ -522,20 +805,21 @@ function frame(now) {
   syncWorld(dt, time);
   if (!SHOT) effects.update(race, derived, time, dt);
   updateCamera(SHOT ? 1 : dt, time);
-  if (SHOT === 'grid') {
+  if (SHOT === 'start' || SHOT === 'boost') {
+    // Hero action camera: low rear three-quarter, hero dominant in the
+    // foreground, tow rope + wake lane + pack/leader filling the frame
+    // ahead. Tighter FOV compresses the leader big behind the hero.
     const wp = worldPos(race.track, race.player.prog, race.player.lat);
-    camera.position.set(wp.x - wp.tx * 13.5 + wp.nx * 4.6, 5.6, wp.z - wp.tz * 13.5 + wp.nz * 4.6);
-    camera.lookAt(wp.x + wp.tx * 17, 1.1, wp.z + wp.tz * 17);
-  }
-  if (SHOT === 'cover') {
-    const wp = worldPos(race.track, race.player.prog, race.player.lat);
-    camera.position.set(wp.x - wp.tx * 8.2 + wp.nx * 3.1, 3.7, wp.z - wp.tz * 8.2 + wp.nz * 3.1);
-    camera.lookAt(wp.x + wp.tx * 11, 1.1, wp.z + wp.tz * 11);
-  }
-  if (SHOT === 'shortcut') {
-    const wp = worldPos(race.track, race.player.prog, race.player.lat);
-    camera.position.set(wp.x - wp.tx * 8.8 + wp.nx * 3.2, 4.1, wp.z - wp.tz * 8.8 + wp.nz * 3.2);
-    camera.lookAt(wp.x + wp.tx * 13, 1.5, wp.z + wp.tz * 13);
+    camera.fov = 52;
+    camera.updateProjectionMatrix();
+    const back = SHOT === 'boost' ? 6.5 : 6.1;
+    const side = SHOT === 'boost' ? 3.6 : -3.1;
+    camera.position.set(
+      wp.x - wp.tx * back + wp.nx * side, SHOT === 'boost' ? 3.05 : 2.85,
+      wp.z - wp.tz * back + wp.nz * side);
+    camera.lookAt(
+      wp.x + wp.tx * (SHOT === 'boost' ? 6.8 : 5.2) + wp.nx * (SHOT === 'boost' ? 2.3 : 2.0), 1.3,
+      wp.z + wp.tz * (SHOT === 'boost' ? 6.8 : 5.2) + wp.nz * (SHOT === 'boost' ? 2.3 : 2.0));
   }
   audio.engine(derived.engineHz || 60, race.player.throttle || 0,
     appPhase === 'race' && race.phase === 'racing' && !SHOT);

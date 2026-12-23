@@ -26,9 +26,9 @@ function buildEffects(race) {
     }
     geo.setIndex(idx);
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      map: wakeTex, transparent: true, opacity: 0.95,
+      map: wakeTex, transparent: true, opacity: 0.96,
       depthWrite: false, side: THREE.DoubleSide,
-      color: kart.isPlayer ? 0xffc46a : 0xd8fbff,
+      color: kart.isPlayer ? 0xffffff : 0xd8f4ff,
     }));
     mesh.frustumCulled = false;
     group.add(mesh);
@@ -40,14 +40,57 @@ function buildEffects(race) {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
       map: plateTexture(kart.isPlayer ? 'YOU · P7' : kart.name, 'rgba(10,24,38,0.88)', '#ffffff'),
       transparent: true, depthWrite: false }));
-    sprite.scale.set(2.6, 0.65, 1);
+    sprite.scale.set(2.45, 0.61, 1);
     group.add(sprite);
     return sprite;
   });
   const noWake = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: plateTexture('CAPPED 117', '#e63b2e', '#ffffff'), transparent: true, depthWrite: false }));
-  noWake.scale.set(4.2, 1.05, 1);
+    map: plateTexture('LEADER · CAPPED · NO WAKE', '#e63b2e', '#ffffff'), transparent: true, depthWrite: false }));
+  noWake.scale.set(3.7, 0.92, 1);
   group.add(noWake);
+
+  // Tow ropes: the championship made visible. Every kart close behind
+  // the one ahead is roped to it, chain running up to the capped leader;
+  // a glowing ring rides the tow point on the kart ahead. The player's
+  // rope is fat gold, the pack's are thinner cyan.
+  const ropes = race.karts.map((kart) => {
+    const rope = new THREE.Group();
+    const ropeCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(kart.isPlayer ? 0.11 : 0.06, kart.isPlayer ? 0.11 : 0.06, 1, 8),
+      new THREE.MeshBasicMaterial({
+        color: kart.isPlayer ? 0xffe45e : 0x9feaff, transparent: true,
+        opacity: kart.isPlayer ? 1 : 0.85, depthWrite: false }));
+    rope.add(ropeCore);
+    const ropeHalo = new THREE.Mesh(
+      new THREE.CylinderGeometry(kart.isPlayer ? 0.3 : 0.18, kart.isPlayer ? 0.3 : 0.18, 1, 8),
+      new THREE.MeshBasicMaterial({
+        color: kart.isPlayer ? 0xffaa00 : 0x19c2e6, transparent: true,
+        opacity: kart.isPlayer ? 0.34 : 0.22, depthWrite: false, blending: THREE.AdditiveBlending }));
+    rope.add(ropeHalo);
+    rope.userData = { core: ropeCore, halo: ropeHalo };
+    rope.frustumCulled = false;
+    rope.visible = false;
+    group.add(rope);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(kart.isPlayer ? 0.62 : 0.46, kart.isPlayer ? 0.11 : 0.07, 10, 28),
+      new THREE.MeshBasicMaterial({
+        color: kart.isPlayer ? 0xffd23f : 0x9feaff, transparent: true,
+        opacity: kart.isPlayer ? 1 : 0.8, depthWrite: false }));
+    ring.visible = false;
+    group.add(ring);
+    const hook = new THREE.Mesh(
+      new THREE.TorusGeometry(0.3, 0.06, 8, 20),
+      new THREE.MeshBasicMaterial({
+        color: kart.isPlayer ? 0xffffff : 0x7fe8ff, transparent: true,
+        opacity: kart.isPlayer ? 0.95 : 0.6, depthWrite: false }));
+    hook.visible = false;
+    group.add(hook);
+    return { rope, ring, hook };
+  });
+  const ropeUp = new THREE.Vector3(0, 1, 0);
+  const ropeDir = new THREE.Vector3();
+  const ropeFrom = new THREE.Vector3();
+  const ropeTo = new THREE.Vector3();
 
   // Drift spray particles (one pool, player-focused)
   const SPRAY = 420;
@@ -63,14 +106,28 @@ function buildEffects(race) {
   let sprayCursor = 0;
 
   // Boost speed lines around the player
-  const LINES = 130;
+  const LINES = 70;
   const linePos = new Float32Array(LINES * 2 * 3);
   const lineGeo = new THREE.BufferGeometry();
   lineGeo.setAttribute('position', new THREE.BufferAttribute(linePos, 3));
   const speedLines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({
-    color: 0xfff3b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending }));
+    color: 0xbdf1ff, transparent: true, opacity: 0 }));
   speedLines.frustumCulled = false;
   group.add(speedLines);
+  // Fat speed streaks streaming past the player under boost — boxes, not
+  // 1px lines, so the speed reads at thumbnail size.
+  const streakPool = [];
+  for (let i = 0; i < 26; i++) {
+    const streak = new THREE.Mesh(
+      new THREE.BoxGeometry(0.09, 0.09, 4.4),
+      new THREE.MeshBasicMaterial({
+        color: i % 4 === 0 ? 0xffd23f : 0xeafcff, transparent: true,
+        opacity: 0.55, depthWrite: false }));
+    streak.visible = false;
+    streak.frustumCulled = false;
+    group.add(streak);
+    streakPool.push(streak);
+  }
 
   // Hazard meshes, pooled
   const hazardPool = [];
@@ -122,44 +179,6 @@ function buildEffects(race) {
   mob.visible = false;
   group.add(mob);
 
-
-  // Tow beam: the glowing energy ribbon in the air between the kart
-  // ahead and the player, with orbs flowing back along it. This is the
-  // core mechanic made visible at thumbnail size.
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0x0787b8, transparent: true,
-    opacity: 0.5, depthWrite: false, side: THREE.DoubleSide });
-  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.6, 1, 14, 1, true), beamMat);
-  beam.frustumCulled = false; group.add(beam);
-  const beamCoreMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true,
-    opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-  const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 1, 10, 1, true), beamCoreMat);
-  beamCore.frustumCulled = false; group.add(beamCore);
-  const orbs = [];
-  const orbMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true,
-    opacity: 0.98, depthWrite: false, blending: THREE.AdditiveBlending });
-  for (let i = 0; i < 18; i++) {
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.25, 12, 10), orbMat);
-    orb.frustumCulled = false; group.add(orb); orbs.push(orb);
-  }
-  const towLabel = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: plateTexture('STOLEN +38', '#083b4c', '#7fe8ff'), transparent: true, depthWrite: false }));
-  towLabel.scale.set(3.3, 0.83, 1); group.add(towLabel);
-  // Wake spray: bright motes shed by the kart ahead into the tow lane
-  const MOTES = 320;
-  const motePos = new Float32Array(MOTES * 3);
-  const moteVel = new Float32Array(MOTES * 3);
-  const moteLife = new Float32Array(MOTES);
-  for (let i = 0; i < MOTES; i++) motePos[i * 3 + 1] = -8;
-  const moteGeo = new THREE.BufferGeometry();
-  moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
-  const motes = new THREE.Points(moteGeo, new THREE.PointsMaterial({
-    color: 0x8ff2ff, size: 0.17, transparent: true, opacity: 0.85,
-    depthWrite: false, blending: THREE.AdditiveBlending }));
-  motes.frustumCulled = false; group.add(motes);
-  let moteCursor = 0;
-  const UP = new THREE.Vector3(0, 1, 0);
-  const tmpA = new THREE.Vector3(); const tmpB = new THREE.Vector3(); const tmpD = new THREE.Vector3();
-
   function update(raceNow, derived, time, dt) {
     // Ribbons
     raceNow.karts.forEach((kart, i) => {
@@ -171,82 +190,56 @@ function buildEffects(race) {
         if (ribbon.history.length > TRAIL_POINTS) ribbon.history.pop();
       }
       const pos = ribbon.mesh.geometry.attributes.position.array;
-      const width = 1.3 * (kart.sailWidth || 1) * (kart.position === 1 ? 1.35 : 1) * (kart.isPlayer ? 0.75 : 1);
+      const width = 1.78 * (kart.sailWidth || 1) * (kart.position === 1 ? 0.62 : 1)
+        * (kart.boostT > 0 ? 1.25 : 1);
       for (let j = 0; j < TRAIL_POINTS; j++) {
         const h = ribbon.history[Math.min(j, ribbon.history.length - 1)] || { x: wp.x, z: wp.z, nx: wp.nx, nz: wp.nz };
         const fade = 1 - j / TRAIL_POINTS;
         const w = width * (0.55 + fade * 0.7);
-        pos[j * 6] = h.x - h.nx * w; pos[j * 6 + 1] = 0.14; pos[j * 6 + 2] = h.z - h.nz * w;
-        pos[j * 6 + 3] = h.x + h.nx * w; pos[j * 6 + 4] = 0.14; pos[j * 6 + 5] = h.z + h.nz * w;
+        pos[j * 6] = h.x - h.nx * w; pos[j * 6 + 1] = 0.09; pos[j * 6 + 2] = h.z - h.nz * w;
+        pos[j * 6 + 3] = h.x + h.nx * w; pos[j * 6 + 4] = 0.09; pos[j * 6 + 5] = h.z + h.nz * w;
       }
       ribbon.mesh.geometry.attributes.position.needsUpdate = true;
-      ribbon.mesh.material.opacity = (kart.isPlayer ? 0.5 : 0.92) * Math.min(1, kart.speed / 14);
+      ribbon.mesh.material.opacity = 0.78 * Math.min(1, kart.speed / 12);
       // Plates
       const plate = plates[i];
       plate.position.set(wp.x, 3.15, wp.z);
       const distToPlayer = Math.abs(kart.prog - raceNow.player.prog);
-      plate.visible = !kart.isPlayer && distToPlayer > 11 && distToPlayer < 58;
+      plate.visible = !kart.isPlayer && distToPlayer < 42 && kart.prog > raceNow.player.prog - 3;
       if (kart.position === 1) noWake.position.set(wp.x, 4.15, wp.z);
     });
     noWake.visible = raceNow.phase === 'racing' || raceNow.phase === 'finished';
 
-    // Tow beam between the kart ahead and the player
-    wakeTex.offset.y = -time * 1.6;
-    const pp = raceNow.player;
-    let aheadKart = null; let aheadGap = 1e9;
-    for (const k of raceNow.karts) {
-      const g = k.prog - pp.prog;
-      if (!k.isPlayer && g > 1 && g < aheadGap) { aheadGap = g; aheadKart = k; }
-    }
-    const beamOn = aheadKart && aheadGap < 34 && pp.position > 1 &&
-      ((derived.towBeam || 0) > 0.12 || pp.sling > 18) &&
-      (raceNow.phase === 'racing' || raceNow.phase === 'finished');
-    beam.visible = beamCore.visible = towLabel.visible = !!beamOn;
-    orbs.forEach((o) => { o.visible = !!beamOn; });
-    if (beamOn) {
-      const aw = worldPos(raceNow.track, aheadKart.prog, aheadKart.lat);
-      const pw2 = worldPos(raceNow.track, pp.prog, pp.lat);
-      tmpA.set(aw.x - aw.tx * 1.9, 0.85, aw.z - aw.tz * 1.9);
-      tmpB.set(pw2.x + pw2.tx * 1.6, 0.85, pw2.z + pw2.tz * 1.6);
-      tmpD.subVectors(tmpB, tmpA);
-      const len = Math.max(0.1, tmpD.length());
-      const pulse = 0.82 + Math.sin(time * 9) * 0.22;
-      for (const [mesh, mat, base] of [[beam, beamMat, 0.5], [beamCore, beamCoreMat, 0.8]]) {
-        mesh.position.copy(tmpA).add(tmpB).multiplyScalar(0.5);
-        mesh.quaternion.setFromUnitVectors(UP, tmpD.clone().normalize());
-        mesh.scale.set(pulse, len, pulse);
-        mat.opacity = base * Math.min(1, 0.35 + (derived.towBeam || 0.5));
-      }
-      orbs.forEach((orb, i) => {
-        const t = ((time * 1.15 + i / orbs.length) % 1);
-        orb.position.lerpVectors(tmpA, tmpB, t);
-        orb.position.y += Math.sin(t * 12 + time * 6) * 0.18;
-        const sc = 0.7 + Math.sin(t * Math.PI) * 0.9;
-        orb.scale.setScalar(sc);
-      });
-      towLabel.position.copy(tmpA).add(tmpB).multiplyScalar(0.5);
-      towLabel.position.y = 3.05; towLabel.position.x -= pw2.nx * 3.4; towLabel.position.z -= pw2.nz * 3.4;
-      // shed motes from the leader's stern into the lane
-      let spawn = Math.floor(130 * dt) + 1;
-      while (spawn-- > 0) {
-        const i = moteCursor = (moteCursor + 1) % MOTES;
-        motePos[i * 3] = tmpA.x + (Math.random() - 0.5) * 2.2;
-        motePos[i * 3 + 1] = 0.35 + Math.random() * 1.1;
-        motePos[i * 3 + 2] = tmpA.z + (Math.random() - 0.5) * 2.2;
-        moteVel[i * 3] = -aw.tx * (7 + Math.random() * 7) + (Math.random() - 0.5) * 2;
-        moteVel[i * 3 + 1] = 0.6 + Math.random() * 1.6;
-        moteVel[i * 3 + 2] = -aw.tz * (7 + Math.random() * 7) + (Math.random() - 0.5) * 2;
-        moteLife[i] = 0.85;
-      }
-    }
-    for (let i = 0; i < MOTES; i++) {
-      if (moteLife[i] <= 0) { motePos[i * 3 + 1] = -8; continue; }
-      moteLife[i] -= dt;
-      motePos[i * 3] += moteVel[i * 3] * dt;
-      motePos[i * 3 + 1] += moteVel[i * 3 + 1] * dt;
-      motePos[i * 3 + 2] += moteVel[i * 3 + 2] * dt;
-    }
-    moteGeo.attributes.position.needsUpdate = true;
+    // Tow ropes, taut from front hook to the tow ring on the kart ahead.
+    const order = [...raceNow.karts].sort((a, b) => a.position - b.position);
+    raceNow.karts.forEach((kart, i) => {
+      const { rope, ring, hook } = ropes[i];
+      const ahead = kart.position > 1 ? order[kart.position - 2] : null;
+      const gap = ahead ? ahead.prog - kart.prog : 0;
+      const live = raceNow.phase === 'racing' && ahead && gap > 3.2 && gap < 19
+        && Math.abs(kart.lat - ahead.lat) < 1.05 && kart.speed > 4;
+      rope.visible = ring.visible = hook.visible = !!live;
+      if (!live) return;
+      const from = worldPos(raceNow.track, kart.prog + 2.0, kart.lat);
+      const to = worldPos(raceNow.track, ahead.prog - 1.85, ahead.lat);
+      ropeFrom.set(from.x, 0.82, from.z);
+      ropeTo.set(to.x, 0.95, to.z);
+      ropeDir.subVectors(ropeTo, ropeFrom);
+      const len = ropeDir.length() || 0.001;
+      rope.position.copy(ropeFrom).addScaledVector(ropeDir, 0.5);
+      rope.scale.set(1, len, 1);
+      rope.quaternion.setFromUnitVectors(ropeUp, ropeDir.normalize());
+      const strength = 0.45 + 0.55 * Math.min(1, (kart.wakeAlignment || 0) + 0.35);
+      rope.userData.core.material.opacity = (kart.isPlayer ? 1 : 0.85) * strength;
+      rope.userData.halo.material.opacity = (kart.isPlayer ? 0.34 : 0.22) * strength;
+      ring.position.copy(ropeTo);
+      ring.lookAt(ropeFrom.x, 0.95, ropeFrom.z);
+      const pulse = 1 + Math.sin(time * 7 + i * 1.3) * 0.13;
+      ring.scale.setScalar(pulse);
+      ring.material.opacity = (kart.isPlayer ? 1 : 0.8) * strength;
+      hook.position.copy(ropeFrom);
+      hook.lookAt(ropeTo.x, 0.82, ropeTo.z);
+    });
 
     // Spray from the player's rear wheels while drifting
     const p = raceNow.player;
@@ -275,7 +268,7 @@ function buildEffects(race) {
 
     // Speed lines
     const intensity = derived.speedLineIntensity || 0;
-    speedLines.material.opacity = intensity * 0.95;
+    speedLines.material.opacity = intensity * 0.75;
     if (intensity > 0.02) {
       for (let i = 0; i < LINES; i++) {
         const ang = (i / LINES) * Math.PI * 2 + time * 2.2;
@@ -285,10 +278,23 @@ function buildEffects(race) {
         const cz = pw.z + pw.nz * Math.cos(ang) * r + pw.tz * back;
         const cy = 1.1 + Math.sin(ang) * r * 0.55;
         linePos[i * 6] = cx; linePos[i * 6 + 1] = cy; linePos[i * 6 + 2] = cz;
-        linePos[i * 6 + 3] = cx - pw.tx * 4.6; linePos[i * 6 + 4] = cy; linePos[i * 6 + 5] = cz - pw.tz * 4.6;
+        linePos[i * 6 + 3] = cx - pw.tx * 2.6; linePos[i * 6 + 4] = cy; linePos[i * 6 + 5] = cz - pw.tz * 2.6;
       }
       lineGeo.attributes.position.needsUpdate = true;
     }
+    streakPool.forEach((streak, i) => {
+      streak.visible = intensity > 0.05;
+      if (!streak.visible) return;
+      const ang = (i / streakPool.length) * Math.PI * 2 + 0.35;
+      const r = 3.9 + (i % 4) * 0.95;
+      const back = 2.5 - ((time * 34 + i * 2.7) % 13);
+      streak.position.set(
+        pw.x + pw.nx * Math.cos(ang) * r + pw.tx * back,
+        Math.max(0.35, 1.15 + Math.sin(ang) * r * 0.5),
+        pw.z + pw.nz * Math.cos(ang) * r + pw.tz * back);
+      streak.rotation.y = pw.heading;
+      streak.material.opacity = 0.14 + intensity * 0.4;
+    });
 
     // Hazards
     hazardPool.forEach((slot, i) => {
